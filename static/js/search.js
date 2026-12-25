@@ -27,39 +27,140 @@ function _searchWidgets(query) {
 }
 
 const SEARCHABLE_SETTINGS = [
-    { name: 'Группа и подгруппа', tab: 'tab-general', target: 'groupSettingsGroup', keywords: 'группа подгруппа' },
-    { name: 'Город погоды', tab: 'tab-general', target: 'settingsWeatherCityValue', keywords: 'погода город севастополь' },
-    { name: 'Показывать преподавателей', tab: 'tab-general', target: 'settingsToggleTeacher', keywords: 'преподаватель фио' },
-    { name: 'Показывать аудитории', tab: 'tab-general', target: 'settingsToggleLocation', keywords: 'аудитория кабинет' },
+    // === Основное (tab-general) ===
+    { name: 'Моя группа и подгруппа', tab: 'tab-general', target: 'groupSettingsGroup', keywords: 'группа подгруппа изменить фио преподаватель' },
+    { name: 'Город погоды', tab: 'tab-general', target: 'settingsWeatherCityValue', keywords: 'погода город севастополь москва петербург сменить' },
+    { name: 'ФИО преподавателей', tab: 'tab-general', target: 'settingsToggleTeacher', keywords: 'преподаватель фио показывать отображение пар' },
+    { name: 'Номера аудиторий', tab: 'tab-general', target: 'settingsToggleLocation', keywords: 'аудитория кабинет номер показывать отображение пар' },
     { name: 'Табличный режим пар', tab: 'tab-general', target: 'settingsToggleExpandPairs', keywords: 'пары табличный таблица развёрнутый развернуть свернуть' },
     { name: 'Скрыть воскресенье', tab: 'tab-general', target: 'settingsToggleHideSunday', keywords: 'воскресенье скрыть выходной день' },
-    { name: 'Формат общих пар', tab: 'tab-general', target: 'settingsSharedPairFormat', keywords: 'общие пары формат' },
-    { name: 'Статус-строка', tab: 'tab-general', target: 'settingsToggleStatus', keywords: 'статус строка' },
-    { name: 'Уведомления', tab: 'tab-general', target: 'settingsNotifEnabled', keywords: 'уведомления напоминания' },
-    { name: 'Спящий режим', tab: 'tab-general', target: 'settingsToggleSleepMode', keywords: 'ежик спящий режим' },
-    { name: 'Раздельные друзья и преподаватели', tab: 'tab-widgets', target: 'settingsToggleSeparateFriendsTeachers', keywords: 'друзья преподаватели вкладки' },
-    { name: 'Раздел друзей', tab: 'tab-widgets', target: 'settingsToggleFriendsSection', keywords: 'друзья раздел' },
-    { name: 'Раздел преподавателей', tab: 'tab-widgets', target: 'settingsToggleTeachersSection', keywords: 'преподаватели раздел' },
-    { name: 'Виджет: мини-календарь', tab: 'tab-widgets', target: 'settingsToggleWidgetMiniCal', keywords: 'виджет мини календарь' },
-    { name: 'Виджет: глобальная статистика', tab: 'tab-widgets', target: 'settingsToggleWidgetGlobal', keywords: 'виджет статистика' },
+    { name: 'Как писать общие пары', tab: 'tab-general', target: 'settingsSharedPairFormat', keywords: 'общие пары формат написания' },
+    { name: 'Показывать статус-строку', tab: 'tab-general', target: 'settingsToggleStatus', keywords: 'статус строка шапка показывать' },
+    { name: 'Формат статус-строки', tab: 'tab-general', target: 'settingsStatusFormat', keywords: 'статус строка формат интервал обратный отсчёт' },
+    { name: 'Точность статус-строки', tab: 'tab-general', target: 'settingsStatusPrecision', keywords: 'статус строка точность минуты секунды' },
+    { name: 'Уведомления', tab: 'tab-general', target: 'settingsNotifEnabled', keywords: 'уведомления напоминания включить выключить' },
+    { name: 'Уведомление до пары', tab: 'tab-general', target: 'settingsNotifBefore', keywords: 'уведомление до пары за заранее минут часов' },
+    { name: 'Уведомление во время пары', tab: 'tab-general', target: 'settingsNotifAtStart', keywords: 'уведомление начало пары во время отметиться' },
+    { name: 'Уведомление до конца пары', tab: 'tab-general', target: 'settingsNotifBeforeEnd', keywords: 'уведомление до конца пары завершение' },
+    { name: 'Запускать при включении', tab: 'tab-general', target: 'settingsToggleAutostart', keywords: 'автозапуск запуск включение windows система приложение' },
+    { name: 'Спящий режим', tab: 'tab-general', target: 'settingsToggleSleepMode', keywords: 'ежик ёжики спящий режим светлячки анимация' },
+
+    // === Виджеты (tab-widgets) ===
+    { name: 'Раздельные друзья и преподаватели', tab: 'tab-widgets', target: 'settingsToggleSeparateFriendsTeachers', keywords: 'друзья преподаватели вкладки раздельно показ разделов' },
+    { name: 'Раздел друзей', tab: 'tab-widgets', target: 'settingsToggleFriendsSection', keywords: 'друзья коллеги раздел показать скрыть' },
+    { name: 'Раздел преподавателей', tab: 'tab-widgets', target: 'settingsToggleTeachersSection', keywords: 'преподаватели раздел показать скрыть' },
+    { name: 'Раздел аудиторий', tab: 'tab-widgets', target: 'settingsToggleWidgetRoom', keywords: 'аудитории раздел расписание кабинетов показать скрыть' },
+    { name: 'Виджет: мини-календарь', tab: 'tab-widgets', target: 'settingsToggleWidgetMiniCal', keywords: 'виджет мини календарь месяц' },
+    { name: 'Виджет: остаток пар', tab: 'tab-widgets', target: 'settingsToggleWidgetGlobal', keywords: 'виджет глобальная статистика остаток пар диаграмма' },
     { name: 'Виджет: лабораторные', tab: 'tab-widgets', target: 'settingsToggleWidgetLabs', keywords: 'виджет лабы лабораторные' },
     { name: 'Виджет: предложения', tab: 'tab-widgets', target: 'settingsToggleWidgetSuggestions', keywords: 'виджет предложения подсказки' },
-    { name: 'Виджет: темп семестра', tab: 'tab-widgets', target: 'settingsToggleWidgetPacing', keywords: 'виджет темп семестр' },
-    { name: 'Виджет: погода', tab: 'tab-widgets', target: 'settingsToggleWidgetWeather', keywords: 'виджет погода' },
-    { name: 'Виджет: свободные аудитории', tab: 'tab-widgets', target: 'settingsToggleWidgetRoom', keywords: 'виджет аудитории комнаты' },
+    { name: 'Виджет: темп сдачи лаб', tab: 'tab-widgets', target: 'settingsToggleWidgetPacing', keywords: 'виджет темп семестр сдача лаб' },
+    { name: 'Виджет: погода', tab: 'tab-widgets', target: 'settingsToggleWidgetWeather', keywords: 'виджет погода прогноз' },
+    { name: 'Виджет: свободные аудитории', tab: 'tab-widgets', target: 'settingsToggleWidgetRoomOccupancy', keywords: 'виджет свободные аудитории занятость комнаты' },
     { name: 'Виджет: нагрузка преподавателя', tab: 'tab-widgets', target: 'settingsToggleWidgetTeachingLoad', keywords: 'виджет нагрузка преподаватель' },
-    { name: 'Виджет: посещаемость', tab: 'tab-widgets', target: 'settingsToggleWidgetAttendance', keywords: 'виджет посещаемость moodle' },
-    { name: 'Виджет: средний балл', tab: 'tab-widgets', target: 'settingsToggleWidgetMoodleAvg', keywords: 'виджет средний балл moodle' },
-    { name: 'Виджет: баллы по предмету', tab: 'tab-widgets', target: 'settingsToggleWidgetMoodleSubj', keywords: 'виджет баллы предмет moodle' },
-    { name: 'Синхронизация Moodle при запуске', tab: 'tab-system', target: 'settingsToggleMoodleSyncOnStart', keywords: 'moodle синхронизация запуск' },
+    { name: 'Виджет: статистика сдач (Pro)', tab: 'tab-widgets', target: 'settingsToggleWidgetLabsPro', keywords: 'виджет статистика сдач диаграмма pro moodle лабы' },
+    { name: 'Виджет: средний балл (Pro)', tab: 'tab-widgets', target: 'settingsToggleWidgetMoodleAvg', keywords: 'виджет средний балл pro moodle' },
+    { name: 'Виджет: баллы по предмету (Pro)', tab: 'tab-widgets', target: 'settingsToggleWidgetMoodleSubj', keywords: 'виджет баллы по предмету диаграмма pro moodle' },
+    { name: 'Виджет: посещаемость (Pro)', tab: 'tab-widgets', target: 'settingsToggleWidgetAttendance', keywords: 'виджет посещаемость pro moodle' },
+
+    // === Оформление / Темы (tab-appearance) ===
+    { name: 'Тема: Светлая', tab: 'tab-appearance', targetSelector: 'button[data-theme-id="light"]', keywords: 'оформление тема светлая базовые' },
+    { name: 'Тема: Тёмная', tab: 'tab-appearance', targetSelector: 'button[data-theme-id="dark"]', keywords: 'оформление тема тёмная темная базовые' },
+    { name: 'Особые темы: светлый / тёмный режим', tab: 'tab-appearance', target: 'specialThemesModeBtn', keywords: 'особые темы кружок режим светлый тёмный темный переключатель' },
+    { name: 'Тема: Лесная (светлая)', tab: 'tab-appearance', targetSelector: 'button[data-theme-id="forest"]', themeMode: 'light', keywords: 'оформление тема лесная зелёная зеленая особые' },
+    { name: 'Тема: Лимон (светлая)', tab: 'tab-appearance', targetSelector: 'button[data-theme-id="lemon"]', themeMode: 'light', keywords: 'оформление тема лимон жёлтая желтая особые' },
+    { name: 'Тема: Океан (светлая)', tab: 'tab-appearance', targetSelector: 'button[data-theme-id="ocean"]', themeMode: 'light', keywords: 'оформление тема океан синяя голубая особые' },
+    { name: 'Тема: Ежики (светлая)', tab: 'tab-appearance', targetSelector: 'button[data-theme-id="hedgehog"]', themeMode: 'light', keywords: 'оформление тема ежики ёжики особые' },
+    { name: 'Тема: Южный (светлая)', tab: 'tab-appearance', targetSelector: 'button[data-theme-id="southpark"]', themeMode: 'light', keywords: 'оформление тема южный парк south park особые' },
+    { name: 'Тема: Сакура (светлая)', tab: 'tab-appearance', targetSelector: 'button[data-theme-id="anime"]', themeMode: 'light', keywords: 'оформление тема сакура аниме розовая особые' },
+    { name: 'Тема: Лаванда (светлая)', tab: 'tab-appearance', targetSelector: 'button[data-theme-id="lavender"]', themeMode: 'light', keywords: 'оформление тема лаванда фиолетовая особые' },
+    { name: 'Тема: Осень (светлая)', tab: 'tab-appearance', targetSelector: 'button[data-theme-id="autumn"]', themeMode: 'light', keywords: 'оформление тема осень оранжевая тёплая особые' },
+    { name: 'Тема: Лесная (тёмная)', tab: 'tab-appearance', targetSelector: 'button[data-theme-id="forest-dark"]', themeMode: 'dark', keywords: 'оформление тема лесная тёмная темная зелёная особые' },
+    { name: 'Тема: Лимон (тёмная)', tab: 'tab-appearance', targetSelector: 'button[data-theme-id="lemon-dark"]', themeMode: 'dark', keywords: 'оформление тема лимон тёмная темная жёлтая особые' },
+    { name: 'Тема: Океан (тёмная)', tab: 'tab-appearance', targetSelector: 'button[data-theme-id="ocean-dark"]', themeMode: 'dark', keywords: 'оформление тема океан тёмная темная синяя особые' },
+    { name: 'Тема: Ежики (тёмная)', tab: 'tab-appearance', targetSelector: 'button[data-theme-id="hedgehog-dark"]', themeMode: 'dark', keywords: 'оформление тема ежики ёжики тёмная темная особые' },
+    { name: 'Тема: Южный (тёмная)', tab: 'tab-appearance', targetSelector: 'button[data-theme-id="southpark-dark"]', themeMode: 'dark', keywords: 'оформление тема южный парк тёмная темная особые' },
+    { name: 'Тема: Сакура (тёмная)', tab: 'tab-appearance', targetSelector: 'button[data-theme-id="anime-dark"]', themeMode: 'dark', keywords: 'оформление тема сакура аниме тёмная темная особые' },
+    { name: 'Тема: Лаванда (тёмная)', tab: 'tab-appearance', targetSelector: 'button[data-theme-id="lavender-dark"]', themeMode: 'dark', keywords: 'оформление тема лаванда тёмная темная фиолетовая особые' },
+    { name: 'Тема: Осень (тёмная)', tab: 'tab-appearance', targetSelector: 'button[data-theme-id="autumn-dark"]', themeMode: 'dark', keywords: 'оформление тема осень тёмная темная оранжевая особые' },
+    { name: 'Тема: OLED Deep', tab: 'tab-appearance', targetSelector: 'button[data-theme-id="oled"]', keywords: 'оформление тема oled deep чёрная черная' },
+    { name: 'Тема: OLED Warm', tab: 'tab-appearance', targetSelector: 'button[data-theme-id="oled-warm"]', keywords: 'оформление тема oled warm тёплая теплая чёрная' },
+    { name: 'Тема: OLED Emerald', tab: 'tab-appearance', targetSelector: 'button[data-theme-id="oled-matrix"]', keywords: 'оформление тема oled emerald зелёная матрица' },
+    { name: 'Тема: OLED Rose', tab: 'tab-appearance', targetSelector: 'button[data-theme-id="oled-rose"]', keywords: 'оформление тема oled rose розовая' },
+    { name: 'Своя тема', tab: 'tab-appearance', targetSelector: 'button[data-theme-id="custom"]', keywords: 'оформление своя тема кастом конструктор создать' },
+    { name: 'Своя тема: основа (готовая тема)', tab: 'tab-appearance', target: 'customThemeBaseSelect', needsCustomPanel: true, keywords: 'своя тема основа база выбрать готовую' },
+    { name: 'Своя тема: сохранить пресет', tab: 'tab-appearance', target: 'customThemePresetName', needsCustomPanel: true, keywords: 'своя тема сохранить пресет название' },
+    { name: 'Своя тема: цвета', tab: 'tab-appearance', target: 'customThemeAdvancedToggle', needsCustomPanel: true, keywords: 'своя тема цвета палитра показать все цвета сбросить' },
+    { name: 'Своя тема: фото фона', tab: 'tab-appearance', target: 'customThemePhotoFile', needsCustomPanel: true, keywords: 'своя тема фото фон картинка обои прозрачность цвета с фото' },
+    { name: 'Своя тема: стикеры (эмодзи)', tab: 'tab-appearance', target: 'customThemeStickers', needsCustomPanel: true, keywords: 'своя тема стикеры эмодзи прозрачность' },
+
+    // === Данные / Система (tab-system) ===
+    { name: 'Режим работы (Студент / Преподаватель)', tab: 'tab-system', target: 'roleSettingsGroup', keywords: 'режим работы роль студент преподаватель сменить' },
+    { name: 'Экспорт расписания и заметок (.ics)', tab: 'tab-system', target: 'exportSettingsGroup', keywords: 'экспорт скачать расписание заметки ics календарь' },
+    { name: 'Резервная копия и восстановление', tab: 'tab-system', target: 'backupSettingsGroup', keywords: 'резервная копия бэкап backup скачать восстановить json' },
+    { name: 'Еж Про (Moodle): вход и настройки', tab: 'tab-system', target: 'proSettingsGroup', keywords: 'еж про moodle мудл войти настройки' },
+    { name: 'Синхронизация Moodle при запуске', tab: 'tab-system', target: 'settingsToggleMoodleSyncOnStart', keywords: 'moodle синхронизация запуск про режим' },
+    { name: 'Безопасность: пароль при входе', tab: 'tab-system', target: 'appLockSettingsGroup', keywords: 'безопасность пароль вход задать сменить отключить заблокировать блокировка' },
+    { name: 'Обновления приложения', tab: 'tab-system', target: 'updaterSettingsGroup', keywords: 'обновления версия проверить скачать установить автопроверка github' },
+    { name: 'Автопроверка обновлений при запуске', tab: 'tab-system', target: 'updaterAutoCheck', keywords: 'обновления автопроверка запуск' },
+    { name: 'Проверить обновления', tab: 'tab-system', target: 'updaterCheckBtn', keywords: 'проверить обновления скачать' },
+    { name: 'Синхронизация пар с СевГУ', tab: 'tab-system', target: 'syncSettingsGroup', keywords: 'синхронизация обновить пары сервер севгу' },
+
+    // === Разработчик (tab-dev) ===
+    { name: 'Режим разработчика и логи', tab: 'tab-dev', target: 'devLogsList', devOnly: true, keywords: 'разработчик логи ошибки сервер действия api выключить' },
+    { name: 'Поиск по логам', tab: 'tab-dev', target: 'devLogSearchInput', devOnly: true, keywords: 'разработчик поиск логи фильтр ошибки' },
+    { name: 'Фильтр логов', tab: 'tab-dev', target: 'devLogFilterGroup', devOnly: true, keywords: 'разработчик фильтр логи ошибки пред действия api сервер' },
 ];
+
+function _collectDynamicSettings() {
+    if (typeof document === 'undefined' || !document.getElementById) return [];
+    const modal = document.getElementById('settingsModal');
+    if (!modal || !modal.querySelectorAll) return [];
+    const devEnabled = (typeof isDevModeEnabled === 'function' && isDevModeEnabled());
+    const knownTargets = new Set(SEARCHABLE_SETTINGS.map(s => s.target || s.targetSelector).filter(Boolean));
+    const knownNames = new Set(SEARCHABLE_SETTINGS.map(s => s.name.toLowerCase()));
+    const dynamic = [];
+    const panes = modal.querySelectorAll('.tab-pane[id]');
+    panes.forEach(pane => {
+        const tabId = pane.id;
+        if (tabId === 'tab-dev' && !devEnabled) return;
+        const nodes = pane.querySelectorAll('label.settings-row, label.form-check-label, .settings-group-title, button[id], .theme-btn');
+        nodes.forEach(el => {
+            const text = String(el.textContent || '').replace(/\s+/g, ' ').trim();
+            if (!text || text.length < 2) return;
+            const low = text.toLowerCase();
+            if (knownNames.has(low)) return;
+            const targetId = el.id || el.htmlFor || '';
+            const themeAttr = el.getAttribute && el.getAttribute('data-theme-id');
+            const targetSelector = themeAttr ? `button[data-theme-id="${themeAttr}"]` : '';
+            const key = targetId || targetSelector;
+            if (key && knownTargets.has(key)) return;
+            if (key) knownTargets.add(key);
+            knownNames.add(low);
+            dynamic.push({
+                name: text.slice(0, 70),
+                tab: tabId,
+                target: targetId || tabId,
+                targetSelector: targetSelector || '',
+                keywords: low,
+                themeMode: themeAttr && themeAttr.endsWith('-dark') ? 'dark' : '',
+            });
+        });
+    });
+    return dynamic;
+}
 
 function _searchSettings(query) {
     const q = (query || '').toLowerCase().trim();
     if (!q) return [];
-    return SEARCHABLE_SETTINGS.filter(s =>
-        s.name.toLowerCase().includes(q) || (s.keywords || '').toLowerCase().includes(q)
-    );
+    const devEnabled = (typeof isDevModeEnabled === 'function' && isDevModeEnabled());
+    const base = SEARCHABLE_SETTINGS.filter(s => !s.devOnly || devEnabled);
+    const all = base.concat(_collectDynamicSettings());
+    const tokens = q.split(/\s+/).filter(Boolean);
+    return all.filter(s => {
+        const hay = `${s.name} ${s.keywords || ''}`.toLowerCase();
+        return tokens.every(tok => hay.includes(tok));
+    });
 }
 
 function _flashSearchTarget(target) {
@@ -82,7 +183,7 @@ function _flashSearchTarget(target) {
     setTimeout(() => highlight.classList.remove('search-target-flash'), 1600);
 }
 
-function openSearchSetting(tabId, targetId) {
+function openSearchSetting(tabId, targetId, targetSelector, themeMode, needsCustomPanel) {
     let applied = false;
     const apply = () => {
         if (applied) return;
@@ -92,7 +193,22 @@ function openSearchSetting(tabId, targetId) {
             if (tabBtn && typeof bootstrap !== 'undefined') {
                 try { bootstrap.Tab.getOrCreateInstance(tabBtn).show(); } catch (e) { tabBtn.click(); }
             }
-            const target = document.getElementById(targetId) || document.getElementById(tabId);
+            if (themeMode && (themeMode === 'dark' || themeMode === 'light')
+                    && typeof specialThemesDarkMode !== 'undefined'
+                    && typeof syncSpecialThemesModeUI === 'function') {
+                specialThemesDarkMode = (themeMode === 'dark');
+                try { localStorage.setItem('specialThemesDarkMode', specialThemesDarkMode ? '1' : '0'); } catch (e) { /* ignore */ }
+                syncSpecialThemesModeUI();
+            }
+            if (needsCustomPanel) {
+                const panel = document.getElementById('customThemePanel');
+                if (panel && panel.style.display === 'none') {
+                    panel.style.display = 'block';
+                }
+            }
+            let target = targetSelector ? document.querySelector(`#settingsModal ${targetSelector}`) : null;
+            if (!target && targetId) target = document.getElementById(targetId);
+            if (!target) target = document.getElementById(tabId);
             _flashSearchTarget(target);
             // «Город погоды» — это кнопка, которая раскрывает отдельную
             // модалку; без клика поиск только подсвечивал бы закрытую строку.
@@ -117,9 +233,9 @@ function openSearchSetting(tabId, targetId) {
     setTimeout(apply, 500);
 }
 
-function openSearchSettingFromResults(tabId, targetId) {
+function openSearchSettingFromResults(tabId, targetId, targetSelector, themeMode, needsCustomPanel) {
     if (typeof closeSearchModal === 'function') closeSearchModal();
-    openSearchSetting(tabId, targetId);
+    openSearchSetting(tabId, targetId, targetSelector, themeMode, needsCustomPanel);
 }
 
 // === Инлайн-поиск в шапке ===
@@ -232,8 +348,8 @@ function initInlineSearch() {
         }
         if (settings.length > 0) {
             html += `<div class="search-section-title" style="padding: 6px 14px 2px; margin: 0;">⚙️ Настройки</div>`;
-            settings.slice(0, 4).forEach(s => {
-                html += `<div class="autocomplete-item" data-action="setting" data-tab="${escapeAttr(s.tab)}" data-target="${escapeAttr(s.target)}">⚙️ ${highlightText(s.name, q)}</div>`;
+            settings.slice(0, 10).forEach(s => {
+                html += `<div class="autocomplete-item" data-action="setting" data-tab="${escapeAttr(s.tab)}" data-target="${escapeAttr(s.target || '')}" data-selector="${escapeAttr(s.targetSelector || '')}" data-theme-mode="${escapeAttr(s.themeMode || '')}" data-custom-panel="${s.needsCustomPanel ? '1' : ''}">⚙️ ${highlightText(s.name, q)}</div>`;
             });
         }
         dropdown.innerHTML = html;
@@ -291,7 +407,13 @@ function initInlineSearch() {
             else if (typeof openSettingsModal === 'function') openSettingsModal();
         } else if (action === 'setting') {
             hide();
-            openSearchSetting(item.dataset.tab, item.dataset.target);
+            openSearchSetting(
+                item.dataset.tab,
+                item.dataset.target,
+                item.dataset.selector || '',
+                item.dataset.themeMode || '',
+                item.dataset.customPanel === '1'
+            );
         } else if (action === 'room') {
             hide();
             const room = item.dataset.room || '';
@@ -569,7 +691,7 @@ function renderSearchResults() {
         html += `<div class="search-section-title mt-3">⚙️ Настройки · ${settings.length}</div>`;
         settings.forEach(s => {
             html += `
-                <div class="search-result-card" onclick="openSearchSettingFromResults('${escapeJsString(s.tab)}','${escapeJsString(s.target)}')">
+                <div class="search-result-card" onclick="openSearchSettingFromResults('${escapeJsString(s.tab)}','${escapeJsString(s.target || '')}','${escapeJsString(s.targetSelector || '')}','${escapeJsString(s.themeMode || '')}',${s.needsCustomPanel ? 'true' : 'false'})">
                     <div class="search-result-text">⚙️ ${highlightText(s.name, q)}</div>
                     <div class="text-muted small mt-1">Открыть настройку</div>
                 </div>`;
@@ -616,7 +738,7 @@ function jumpToFirstResult() {
         else if (typeof openSettingsModal === 'function') openSettingsModal();
         return;
     }
-    if (st.length > 0) return openSearchSettingFromResults(st[0].tab, st[0].target);
+    if (st.length > 0) return openSearchSettingFromResults(st[0].tab, st[0].target || '', st[0].targetSelector || '', st[0].themeMode || '', !!st[0].needsCustomPanel);
 }
 
 function statusLabel(s) {

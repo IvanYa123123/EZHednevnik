@@ -1393,7 +1393,7 @@ document.documentElement.setAttribute('data-bs-theme', isDarkInit ? 'dark' : 'li
 
           <div class="tab-pane fade" id="tab-system" role="tabpanel">
 
-            <div class="settings-group pt-0">
+            <div class="settings-group pt-0" id="roleSettingsGroup">
               <div class="settings-group-title">👤 Режим работы</div>
               <div class="settings-row">
                 <span class="settings-row-label">Сейчас: <b id="currentRoleLabel">Студент</b></span>
@@ -1401,7 +1401,7 @@ document.documentElement.setAttribute('data-bs-theme', isDarkInit ? 'dark' : 'li
               </div>
             </div>
 
-            <div class="settings-group">
+            <div class="settings-group" id="exportSettingsGroup">
               <div class="settings-group-title">📤 Экспорт</div>
               <button class="btn btn-outline-primary w-100 fw-bold mb-2" onclick="downloadICS()">
                 📅 Скачать расписание (.ics)
@@ -1411,7 +1411,7 @@ document.documentElement.setAttribute('data-bs-theme', isDarkInit ? 'dark' : 'li
               </button>
             </div>
 
-            <div class="settings-group">
+            <div class="settings-group" id="backupSettingsGroup">
               <div class="settings-group-title">💾 Резервная копия</div>
               <div class="d-flex gap-2">
                 <button class="btn btn-outline-primary flex-fill fw-bold" onclick="downloadBackup()">
@@ -1527,7 +1527,7 @@ document.documentElement.setAttribute('data-bs-theme', isDarkInit ? 'dark' : 'li
               <button type="button" class="btn btn-success btn-sm w-100 fw-bold mt-2 d-none" id="updaterActionBtn" onclick="startOrInstallUpdate()">Скачать и обновить</button>
             </div>
 
-            <div class="settings-group mb-0">
+            <div class="settings-group mb-0" id="syncSettingsGroup">
               <div class="settings-group-title">🔄 Синхронизация</div>
               <button class="btn btn-outline-primary w-100 fw-bold" onclick="manualRefresh()" id="refreshBtn">
                  <span id="refreshIcon">🔄</span> Обновить пары с сервера СевГУ
@@ -1543,11 +1543,13 @@ document.documentElement.setAttribute('data-bs-theme', isDarkInit ? 'dark' : 'li
                 <button type="button" class="btn btn-sm btn-outline-danger py-0 px-2 fw-bold" onclick="disableDevMode()">Выключить</button>
               </div>
               <div id="devLogsMeta" class="small text-muted mb-2">Клиент: 0 записей</div>
-              <div class="btn-group btn-group-sm w-100 mb-2" id="devLogFilterGroup" role="group" aria-label="Фильтр логов">
+              <div class="btn-group btn-group-sm flex-wrap w-100 mb-2" id="devLogFilterGroup" role="group" aria-label="Фильтр логов">
                 <button type="button" class="btn btn-outline-secondary active" data-dev-filter="all" onclick="setDevLogFilter('all')">Все</button>
                 <button type="button" class="btn btn-outline-danger" data-dev-filter="error" onclick="setDevLogFilter('error')">Ошибки</button>
                 <button type="button" class="btn btn-outline-warning" data-dev-filter="warn" onclick="setDevLogFilter('warn')">Пред.</button>
-                <button type="button" class="btn btn-outline-primary" data-dev-filter="info" onclick="setDevLogFilter('info')">Логи</button>
+                <button type="button" class="btn btn-outline-success" data-dev-filter="action" onclick="setDevLogFilter('action')">Действия</button>
+                <button type="button" class="btn btn-outline-primary" data-dev-filter="api" onclick="setDevLogFilter('api')">API</button>
+                <button type="button" class="btn btn-outline-secondary" data-dev-filter="info" onclick="setDevLogFilter('info')">Логи</button>
                 <button type="button" class="btn btn-outline-info" data-dev-filter="server" onclick="setDevLogFilter('server')">Сервер</button>
               </div>
               <input type="text" class="form-control form-control-sm mb-2" id="devLogSearchInput"

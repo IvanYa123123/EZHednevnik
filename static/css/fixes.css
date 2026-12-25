@@ -3805,9 +3805,12 @@ body.app-locked > *:not(#appLockOverlay) {
     border-bottom: 1px solid var(--border-soft, #e2e8f0);
 }
 
-.dev-log-error { border-left-color: #ef4444; }
-.dev-log-warn  { border-left-color: #f59e0b; }
-.dev-log-info  { border-left-color: #3b82f6; }
+.dev-log-error  { border-left-color: #ef4444; }
+.dev-log-warn   { border-left-color: #f59e0b; }
+.dev-log-info   { border-left-color: #3b82f6; }
+.dev-log-action { border-left-color: #10b981; }
+.dev-log-api    { border-left-color: #6366f1; }
+.dev-log-debug  { border-left-color: #64748b; }
 .dev-log-server { border-left-color: #06b6d4; }
 
 .dev-log-head {
@@ -3829,7 +3832,16 @@ body.app-locked > *:not(#appLockOverlay) {
 }
 .dev-log-error .dev-log-badge  { background: #ef4444; }
 .dev-log-warn .dev-log-badge   { background: #d97706; }
+.dev-log-action .dev-log-badge { background: #059669; }
+.dev-log-api .dev-log-badge    { background: #4f46e5; }
+.dev-log-debug .dev-log-badge  { background: #475569; }
 .dev-log-server .dev-log-badge { background: #0891b2; }
+
+#devLogFilterGroup .btn {
+    padding-left: 0.35rem;
+    padding-right: 0.35rem;
+    font-size: 0.7rem;
+}
 
 .dev-log-ts {
     color: var(--text-muted, #64748b);

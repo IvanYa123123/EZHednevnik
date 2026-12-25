@@ -2512,3 +2512,134 @@ test('updater.js renders available update banner, respects dismissed version, an
     assert.match(html, /id="appUpdateBanner"/);
     assert.match(html, /\/static\/js\/updater\.js/);
 });
+
+test('apiFetch reloads once on HTTP 423 Locked and guards against reload loop', async () => {
+    let reloads = 0;
+    const logs = [];
+    const sess = new Map();
+    const win = {
+        location: { href: 'http://127.0.0.1:5000/', reload() { reloads += 1; } },
+        sessionStorage: {
+            getItem: (k) => (sess.has(k) ? sess.get(k) : null),
+            setItem: (k, v) => sess.set(k, String(v)),
+        },
+        ezhDevLog: (level, source, msg) => logs.push({ level, source, msg }),
+    };
+    const ctx = load('api.js', {
+        window: win,
+        fetch: async () => ({
+            ok: false,
+            status: 423,
+            clone() {
+                return { json: async () => ({ error: 'Приложение заблокировано. Введите пароль.', locked: true }) };
+            },
+        }),
+    });
+
+    await assert.rejects(() => ctx.apiFetch('/api/tasks?start=2026-12-21&end=2026-12-27'), (e) => e.status === 423 && e.locked === true);
+    await assert.rejects(() => ctx.apiFetch('/api/autostart'), (e) => e.status === 423 && e.locked === true);
+    assert.equal(reloads, 1);
+    assert.equal(logs.filter((l) => l.level === 'warn' && l.source === 'lock').length, 1);
+    assert.equal(logs.filter((l) => l.level === 'error' && l.source === 'api').length, 0);
+
+    // Новая загрузка страницы сразу после перезагрузки: cooldown защищает от бесконечного цикла
+    let reloads2 = 0;
+    const ctx2 = load('api.js', {
+        window: {
+            location: { href: 'http://127.0.0.1:5000/', reload() { reloads2 += 1; } },
+            sessionStorage: win.sessionStorage,
+        },
+        fetch: async () => ({
+            ok: false,
+            status: 423,
+            clone() {
+                return { json: async () => ({ error: 'Приложение заблокировано. Введите пароль.', locked: true }) };
+            },
+        }),
+    });
+    await assert.rejects(() => ctx2.apiFetch('/api/autostart'), (e) => e.status === 423);
+    assert.equal(reloads2, 0);
+});
+
+test('search indexes all settings including dark special themes, OLED, backup, lock, updater, and dev mode', () => {
+    const html = fs.readFileSync(path.join(ROOT, 'templates', 'index.html'), 'utf8');
+    let devEnabled = false;
+    const ctx = load('search.js', {
+        isDevModeEnabled: () => devEnabled,
+        document: { getElementById: () => null, querySelector: () => null, querySelectorAll: () => [] },
+    });
+    const mustFind = [
+        'лимон', 'лаван', 'осень', 'oled emerald', 'oled rose',
+        'резервная копия', 'экспорт', 'пароль', 'обновления', 'автопроверка',
+        'своя тема', 'стикеры', 'фото', 'запускать при включении',
+        'уведомление до конца', 'формат статус', 'режим работы',
+    ];
+    for (const q of mustFind) {
+        const res = ctx._searchSettings(q);
+        assert.ok(res.length > 0, `settings search must find "${q}"`);
+    }
+    assert.equal(ctx._searchSettings('разработчик').length, 0);
+    devEnabled = true;
+    assert.ok(ctx._searchSettings('разработчик').length > 0);
+    // Проверяем, что все явные target ID существуют в index.html
+    const explicit = vm.runInContext('SEARCHABLE_SETTINGS', ctx);
+    for (const s of explicit) {
+        if (s.target) {
+            assert.ok(html.includes(`id="${s.target}"`), `missing target id="${s.target}" in index.html`);
+        }
+        if (s.targetSelector) {
+            const m = s.targetSelector.match(/data-theme-id="([^"]+)"/);
+            if (m) assert.ok(html.includes(`data-theme-id="${m[1]}"`), `missing theme button ${m[1]}`);
+        }
+    }
+});
+
+test('dev-mode records full user actions, fetch calls, console.info/log, and masks passwords', async () => {
+    const listeners = {};
+    const docListeners = {};
+    const win = {
+        location: { href: 'http://127.0.0.1:5000/' },
+        addEventListener: (ev, fn) => { listeners[ev] = fn; },
+        fetch: async () => ({ status: 200, ok: true }),
+    };
+    const doc = {
+        visibilityState: 'visible',
+        documentElement: { getAttribute: () => 'forest-dark' },
+        getElementById: () => null,
+        querySelector: () => null,
+        querySelectorAll: () => [],
+        addEventListener: (ev, fn) => { docListeners[ev] = fn; },
+    };
+    const sess = new Map();
+    const ctx = load('dev-mode.js', {
+        window: win,
+        document: doc,
+        sessionStorage: {
+            getItem: (k) => (sess.has(k) ? sess.get(k) : null),
+            setItem: (k, v) => sess.set(k, String(v)),
+        },
+        localStorage: { getItem: () => '1', setItem() {}, removeItem() {} },
+        console: { error() {}, warn() {}, info() {}, log() {} },
+        setTimeout: () => 1,
+        clearTimeout: () => {},
+    });
+
+    assert.equal(typeof win.fetch.__ezhWrapped, 'boolean');
+    await win.fetch('/api/tasks?token=SECRET123&start=2026-12-21');
+    docListeners.change({ target: { tagName: 'INPUT', id: 'appLockSettingsNewPassword', type: 'password', value: 'MySuperSecret' } });
+    docListeners.click({ target: { closest: () => ({ tagName: 'BUTTON', id: 'refreshBtn', textContent: 'Обновить', getAttribute: () => null, closest: () => null }) } });
+
+    const stored = [];
+    win.ezhDevLog = ctx.window.ezhDevLog;
+    const raw = Array.from(sess.values());
+    assert.ok(ctx.window.ezhDevLog);
+    // Сбрасываем буфер через clear? Проверим через copyDevLogs
+    let copied = '';
+    ctx.navigator = { clipboard: { writeText: async (t) => { copied = t; } } };
+    await ctx.window.copyDevLogs();
+    assert.ok(copied.includes('GET /api/tasks?token=***&start=2026-12-21 → HTTP 200'), copied);
+    assert.ok(copied.includes('[ACTION] [ui.change] input#appLockSettingsNewPassword = ***'), copied);
+    assert.ok(!copied.includes('MySuperSecret'), 'password leaked into dev logs!');
+    assert.ok(!copied.includes('SECRET123'), 'token leaked into dev logs!');
+    assert.ok(copied.includes('[ACTION] [ui.click] button#refreshBtn'), copied);
+});

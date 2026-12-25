@@ -10,6 +10,37 @@
 //     localStorage и убирается из адресной строки.
 
 const AUTH_TOKEN_KEY = 'ezhAuthToken';
+const LOCK_RELOAD_TS_KEY = 'ezhLockReloadAt';
+const LOCK_RELOAD_COOLDOWN_MS = 2500;
+let _lockReloading = false;
+
+function handleAppLockedResponse(url) {
+    if (typeof window === 'undefined' || !window.location || typeof window.location.reload !== 'function') {
+        return false;
+    }
+    if (_lockReloading) return true;
+    const now = Date.now();
+    try {
+        const lastRaw = window.sessionStorage ? window.sessionStorage.getItem(LOCK_RELOAD_TS_KEY) : null;
+        const last = lastRaw ? parseInt(lastRaw, 10) : 0;
+        if (last && now - last < LOCK_RELOAD_COOLDOWN_MS) {
+            return false;
+        }
+        if (window.sessionStorage) {
+            window.sessionStorage.setItem(LOCK_RELOAD_TS_KEY, String(now));
+        }
+    } catch (e) { /* ignore storage errors */ }
+    _lockReloading = true;
+    if (typeof window.ezhDevLog === 'function' && url !== '/api/dev/logs') {
+        window.ezhDevLog('warn', 'lock', `Сессия заблокирована (${url || 'api'}) — перезагружаю для ввода пароля`);
+    }
+    window.location.reload();
+    return true;
+}
+
+if (typeof window !== 'undefined') {
+    window.handleAppLockedResponse = handleAppLockedResponse;
+}
 
 function _readAuthToken() {
     try {
@@ -43,15 +74,27 @@ async function apiFetch(url, options) {
     const r = await fetch(url, opts);
     if (!r.ok) {
         let detail = '';
+        let body = null;
         try {
-            const body = await r.clone().json();
+            body = await r.clone().json();
             detail = (body && (body.error || body.message)) ? String(body.error || body.message) : '';
         } catch (e) { /* тело не JSON */ }
+        const isLockedResponse = r.status === 423 && (
+            (body && body.locked === true) || !String(url || '').startsWith('/api/lock/')
+        );
+        if (isLockedResponse && handleAppLockedResponse(url)) {
+            const err = new Error(detail ? `${detail} (HTTP 423)` : `HTTP 423 for ${url}`);
+            err.status = 423;
+            err.locked = true;
+            err.response = r;
+            throw err;
+        }
         if (typeof window.ezhDevLog === 'function' && url !== '/api/dev/logs') {
             window.ezhDevLog('error', 'api', `${opts.method || 'GET'} ${url} → HTTP ${r.status}${detail ? ': ' + detail : ''}`);
         }
         const err = new Error(detail ? `${detail} (HTTP ${r.status})` : `HTTP ${r.status} for ${url}`);
         err.status = r.status;
+        if (body && body.locked === true) err.locked = true;
         err.response = r;
         throw err;
     }

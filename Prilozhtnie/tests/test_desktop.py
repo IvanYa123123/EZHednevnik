@@ -477,6 +477,14 @@ class ShellIntegrationTests(unittest.TestCase):
                         break
                     time.sleep(0.02)
                 self.assertEqual(reloaded, ["http://127.0.0.1:5000"])
+                self.assertTrue(api._pending_lock_reload)
+
+                # Если окно показали из трея до завершения перезагрузки — _show должен повторить load_url
+                tray_ctrl = desktop._TrayController(win, None, on_exit=lambda: None, window_api=api)
+                api._app_url = "http://127.0.0.1:5000"
+                tray_ctrl._show()
+                self.assertEqual(reloaded, ["http://127.0.0.1:5000", "http://127.0.0.1:5000"])
+                win.show.assert_called_once()
             finally:
                 app_lock._unlocked_sessions.clear()
                 app_lock._unlocked_sessions.update(old_sessions)

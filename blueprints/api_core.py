@@ -1,5 +1,7 @@
 """Корневые эндпоинты: /, /api/health, /api/groups, /api/groups/custom,
 резервная копия и восстановление базы."""
+from collections import deque
+import threading
 import time
 
 from flask import Blueprint, jsonify, render_template, request
@@ -16,6 +18,51 @@ from .extensions import limiter
 
 bp = Blueprint('core', __name__)
 _SERVER_START_TIME = time.time()
+_SERVER_ACTION_LOG = deque(maxlen=600)
+_SERVER_ACTION_LOCK = threading.Lock()
+_SENSITIVE_PARAM_KEYS = frozenset(('password', 'pass', 'pwd', 'token', 'cookie', 'secret', 'auth'))
+
+
+def sanitize_log_query(query_string):
+    """Маскирует чувствительные параметры query string в логах."""
+    if not query_string:
+        return ""
+    try:
+        from urllib.parse import parse_qsl, urlencode
+        raw = query_string.decode("utf-8", errors="replace") if isinstance(query_string, (bytes, bytearray)) else str(query_string)
+        pairs = parse_qsl(raw, keep_blank_values=True)
+        if not pairs:
+            return raw[:300]
+        cleaned = [
+            (k, "***" if k.lower() in _SENSITIVE_PARAM_KEYS else v)
+            for k, v in pairs
+        ]
+        return urlencode(cleaned, safe="*")[:400]
+    except Exception:
+        return ""
+
+
+def record_server_log(level, source, message):
+    """Записывает событие сервера в кольцевой буфер для режима разработчика."""
+    from datetime import datetime
+    norm_level = level if level in ("error", "warn", "info", "api", "action", "server") else "info"
+    text = str(message if message is not None else "")
+    if len(text) > 2000:
+        text = text[:2000] + "…"
+    entry = {
+        "ts": datetime.now().strftime("%Y-%m-%d %H:%M:%S.%f")[:-3],
+        "level": norm_level,
+        "source": str(source or "server")[:60],
+        "message": text,
+    }
+    with _SERVER_ACTION_LOCK:
+        _SERVER_ACTION_LOG.append(entry)
+
+
+def get_server_action_logs(limit=400):
+    with _SERVER_ACTION_LOCK:
+        items = list(_SERVER_ACTION_LOG)
+    return items[-limit:] if limit and len(items) > limit else items
 
 
 def _safe_print(*args, **kwargs):
@@ -40,8 +87,8 @@ def health():
     return jsonify({"ok": True, "version": runtime.APP_VERSION})
 
 
-def _parse_server_log_entries(all_lines, max_entries=100):
-    """Группирует строки moodle_errors.log в записи по заголовку [YYYY-MM-DD HH:MM:SS]."""
+def _parse_server_log_entries(all_lines, max_entries=300):
+    """Группирует строки moodle_errors.log в полные записи по заголовку [YYYY-MM-DD HH:MM:SS]."""
     import re
     header_re = re.compile(r"^\[(\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2}:\d{2})\]\s*(.*)$")
     net_markers = (
@@ -62,11 +109,6 @@ def _parse_server_log_entries(all_lines, max_entries=100):
             return
         body = "\n".join(current["body"]).strip()
         is_net = any(m in body for m in net_markers)
-        # Для сетевых ошибок показываем только первую строку причины (без простыни traceback).
-        if is_net and current["body"]:
-            first_meaningful = next((ln.strip() for ln in current["body"] if ln.strip()), "")
-            if len(body.splitlines()) > 3 and first_meaningful:
-                body = f"{first_meaningful}\n(сетевой сбой / нет доступа к do.sevsu.ru)"
         entries.append({
             "ts": current["ts"],
             "context": current["context"] or "moodle_errors.log",
@@ -84,13 +126,13 @@ def _parse_server_log_entries(all_lines, max_entries=100):
         elif line.strip():
             current = {"ts": "", "context": "moodle_errors.log", "body": [line]}
     flush()
-    return entries, len(entries)
+    return entries[-max_entries:] if max_entries else entries, len(entries)
 
 
 @bp.route("/api/dev/logs", methods=["GET"])
 @limiter.limit("60 per minute")
 def dev_logs():
-    """Безопасное чтение последних записей server/Moodle error-лога для режима разработчика."""
+    """Полное чтение последних записей server/Moodle-лога и буфера действий сервера."""
     import os
     log_path = os.path.join(runtime.DATA_DIR, "moodle_errors.log")
     lines = []
@@ -103,11 +145,12 @@ def dev_logs():
             with open(log_path, "r", encoding="utf-8", errors="replace") as f:
                 all_lines = f.read().splitlines()
             total_lines = len(all_lines)
-            lines = all_lines[-200:]
-            parsed, total_entries = _parse_server_log_entries(all_lines)
-            entries = parsed[-100:]
+            lines = all_lines[-1000:]
+            parsed, total_entries = _parse_server_log_entries(all_lines, max_entries=300)
+            entries = parsed
         except OSError:
             pass
+    action_entries = get_server_action_logs(limit=400)
     return jsonify({
         "ok": True,
         "version": runtime.APP_VERSION,
@@ -115,7 +158,9 @@ def dev_logs():
         "log_exists": log_exists,
         "total_lines": total_lines,
         "total_entries": total_entries,
+        "total_actions": len(action_entries),
         "entries": entries,
+        "action_entries": action_entries,
         "lines": lines,
     })
 

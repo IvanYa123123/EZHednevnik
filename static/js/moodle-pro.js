@@ -793,7 +793,9 @@ async function loadMoodleStats(force = false, isBackground = false, _retriedRene
             // Приложение заблокировано паролем — перезагружаем страницу,
             // чтобы открыть экран разблокировки, а не форму входа Moodle.
             if (avgEl) avgEl.textContent = prevAvgText || '—';
-            if (typeof window !== 'undefined' && window.location && typeof window.location.reload === 'function') {
+            if (typeof window !== 'undefined' && typeof window.handleAppLockedResponse === 'function') {
+                window.handleAppLockedResponse(url);
+            } else if (typeof window !== 'undefined' && window.location && typeof window.location.reload === 'function') {
                 window.location.reload();
             }
             return;
@@ -2136,7 +2138,9 @@ async function refreshMoodleCourse(courseId, btn, _retriedRenew = false) {
             { headers: authHeaders() },
         );
         if (rawResp.status === 423) {
-            if (typeof window !== 'undefined' && window.location && typeof window.location.reload === 'function') {
+            if (typeof window !== 'undefined' && typeof window.handleAppLockedResponse === 'function') {
+                window.handleAppLockedResponse(`/api/moodle/stats?force=1&course_id=${encodeURIComponent(courseId)}`);
+            } else if (typeof window !== 'undefined' && window.location && typeof window.location.reload === 'function') {
                 window.location.reload();
             }
             return;

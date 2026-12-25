@@ -358,6 +358,32 @@ def _ensure_db_initialized():
     ensure_db_initialized()
 
 
+@app.before_request
+def _start_request_timer():
+    path = request.path or ""
+    if path.startswith("/api/") and path != "/api/dev/logs":
+        g._ezh_req_start = time.monotonic()
+
+
+@app.after_request
+def _record_api_action_log(response):
+    path = request.path or ""
+    if not path.startswith("/api/") or path == "/api/dev/logs":
+        return response
+    try:
+        from blueprints.api_core import record_server_log, sanitize_log_query
+        start = getattr(g, "_ezh_req_start", None)
+        elapsed = f" {int((time.monotonic() - start) * 1000)}ms" if start is not None else ""
+        qs = sanitize_log_query(request.query_string)
+        target = f"{path}?{qs}" if qs else path
+        code = int(getattr(response, "status_code", 0) or 0)
+        level = "error" if code >= 500 else ("warn" if code >= 400 else "api")
+        record_server_log(level, "server-api", f"{request.method} {target} → HTTP {code}{elapsed}")
+    except Exception:
+        pass
+    return response
+
+
 _LOCK_EXEMPT_PATHS = {
     "/",
     "/api/health",

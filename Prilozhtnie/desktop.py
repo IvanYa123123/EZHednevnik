@@ -250,10 +250,11 @@ def _ensure_net_config():
 class _TrayController:
     """Иконка pystray, показывающая и закрывающая окно приложения."""
 
-    def __init__(self, window, icon_path, on_exit):
+    def __init__(self, window, icon_path, on_exit, window_api=None):
         self.window = window
         self.icon_path = icon_path
         self.on_exit = on_exit
+        self.window_api = window_api
         self.icon = None
         self.thread = None
         self.ready = threading.Event()
@@ -311,6 +312,16 @@ class _TrayController:
         self.ready.set()
 
     def _show(self, icon=None, item=None):
+        api = self.window_api
+        if api is not None and getattr(api, "_pending_lock_reload", False):
+            target_url = getattr(api, "_app_url", "") or ""
+            try:
+                if target_url and hasattr(self.window, "load_url"):
+                    self.window.load_url(target_url)
+                else:
+                    self.window.evaluate_js("location.reload()")
+            except Exception as e:
+                _log(f"не удалось обновить окно перед показом из трея: {e}")
         try:
             self.window.show()
         except Exception as e:
@@ -373,6 +384,7 @@ class _WindowApi:
         self._tray = None
         self._app_url = ""
         self._tray_unavailable = False
+        self._pending_lock_reload = False
         self.force_exit = False
 
     def hide_to_tray(self):
@@ -383,7 +395,7 @@ class _WindowApi:
         try:
             if self._window is not None:
                 self._window.hide()
-                _reset_lock_on_tray_hide(self._window, self._app_url)
+                _reset_lock_on_tray_hide(self._window, self._app_url, window_api=self)
                 return True
         except Exception as e:
             _log(f"не удалось свернуть окно в трей: {e}")
@@ -624,6 +636,7 @@ def _create_window(webview, url, icon_path=None):
     startup_state = {"shown": False}
 
     def _on_loaded():
+        window_api._pending_lock_reload = False
         try:
             window.evaluate_js(EXTERNAL_LINKS_JS)
         except Exception as e:
@@ -637,7 +650,7 @@ def _create_window(webview, url, icon_path=None):
     return window, window_api
 
 
-def _reset_lock_on_tray_hide(window, app_url=""):
+def _reset_lock_on_tray_hide(window, app_url="", window_api=None):
     """Сбрасывает разблокированную сессию при сворачивании в трей."""
     try:
         from blueprints import app_lock
@@ -651,6 +664,9 @@ def _reset_lock_on_tray_hide(window, app_url=""):
     if window is None or (not locked and never_ask):
         return
 
+    if window_api is not None:
+        window_api._pending_lock_reload = True
+
     def _reload_window():
         try:
             if not locked and not never_ask:
@@ -661,7 +677,11 @@ def _reset_lock_on_tray_hide(window, app_url=""):
                 except Exception:
                     pass
             if app_url and hasattr(window, "load_url"):
-                window.load_url(app_url)
+                try:
+                    window.load_url(app_url)
+                except Exception as load_err:
+                    _log(f"load_url при скрытии в трей не сработал: {load_err}")
+                    window.evaluate_js("location.reload()")
             else:
                 window.evaluate_js("location.reload()")
         except Exception as e:
@@ -684,7 +704,7 @@ def _make_close_handler(window, hide_on_close, tray=None, window_api=None, app_u
             try:
                 window.hide()
                 target_url = app_url or (getattr(window_api, "_app_url", "") if window_api is not None else "")
-                _reset_lock_on_tray_hide(window, target_url)
+                _reset_lock_on_tray_hide(window, target_url, window_api=window_api)
             except Exception as e:
                 _log(f"не удалось скрыть окно: {e}")
             return False
@@ -790,7 +810,7 @@ def run_desktop(app, port, icon_path=None, storage_path=None,
 
             if hide_on_close:
                 tray = _TrayController(
-                    window, icon_path, on_exit=window.destroy)
+                    window, icon_path, on_exit=window.destroy, window_api=window_api)
                 if tray.start():
                     window_api._tray = tray
                     window.events.closing += _make_close_handler(
