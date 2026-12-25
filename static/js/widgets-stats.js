@@ -153,9 +153,13 @@ function _renderGlobalStatsDetails() {
     let html = '';
     subjects.forEach(subj => {
         const s = stats[subj];
+        const displaySubjFull = getDisplaySubjectKey(subj);
+        const displaySubjShort = (typeof truncateSubjectWords === 'function')
+            ? truncateSubjectWords(displaySubjFull, 4)
+            : displaySubjFull;
         html += `
-            <div class="widget-details-row" title="${escapeHtml(subj)}">
-                <span class="widget-details-title">${escapeHtml(getDisplaySubjectKey(subj))}</span>
+            <div class="widget-details-row" title="${escapeHtml(displaySubjFull)}">
+                <span class="widget-details-title">${escapeHtml(displaySubjShort)}</span>
                 <span class="widget-details-nums">${s.past} / ${s.total}</span>
             </div>
         `;

@@ -31,9 +31,12 @@ function renderLabsContent() {
         let tot = cachedLabs[subjKey] ? cachedLabs[subjKey].total : 0;
         let percent = tot > 0 ? Math.round((comp / tot) * 100) : 0;
         let displaySubj = getDisplaySubjectKey(subjKey);
+        const displaySubjShort = (typeof truncateSubjectWords === 'function')
+            ? truncateSubjectWords(displaySubj, 4)
+            : displaySubj;
         html += `
             <div class="list-group-item border-0 shadow-sm mb-2 rounded">
-                <h6 class="mb-2 fw-bold" style="font-size:0.9em" title="${escapeHtml(subjKey)}">${escapeHtml(displaySubj)}</h6>
+                <h6 class="mb-2 fw-bold" style="font-size:0.9em" title="${escapeHtml(displaySubj)}">${escapeHtml(displaySubjShort)}</h6>
                 <div class="d-flex align-items-center gap-2 mb-2">
                     <span style="font-size: 0.85em;">Сдано:</span>
                     <input type="number" id="lab-comp-${idx}" class="form-control form-control-sm" style="width: 70px" value="${comp}" min="0">
@@ -112,9 +115,13 @@ function _renderLabStatsDetails() {
     let html = '';
     items.forEach(subj => {
         const data = cachedLabs[subj];
+        const displaySubj = getDisplaySubjectKey(subj);
+        const displaySubjShort = (typeof truncateSubjectWords === 'function')
+            ? truncateSubjectWords(displaySubj, 4)
+            : displaySubj;
         html += `
-            <div class="widget-details-row" title="${escapeHtml(subj)}">
-                <span class="widget-details-title">${escapeHtml(getDisplaySubjectKey(subj))}</span>
+            <div class="widget-details-row" title="${escapeHtml(displaySubj)}">
+                <span class="widget-details-title">${escapeHtml(displaySubjShort)}</span>
                 <span class="widget-details-nums">${data.completed} / ${data.total}</span>
             </div>
         `;
@@ -196,11 +203,14 @@ function renderLabPacing() {
         }
 
         const displaySubj = getDisplaySubjectKey(subj);
+        const displaySubjShort = (typeof truncateSubjectWords === 'function')
+            ? truncateSubjectWords(displaySubj, 4)
+            : displaySubj;
         const safeSubj = escapeJsString(subj);
 
         html += `
-            <div class="pacing-row" title="Открыть список лаб" onclick="openLabItemsModal('${safeSubj}')">
-                <span class="pacing-row-title">${escapeHtml(displaySubj)}</span>
+            <div class="pacing-row" title="${escapeHtml(displaySubj)}" onclick="openLabItemsModal('${safeSubj}')">
+                <span class="pacing-row-title">${escapeHtml(displaySubjShort)}</span>
                 <span class="pacing-row-counts ${level}">
                     <span class="pacing-num-actual">${actualCount}</span><span class="pacing-num-sep">/</span><span class="pacing-num-plan">${planCount}</span>
                 </span>

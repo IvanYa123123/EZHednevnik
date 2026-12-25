@@ -51,10 +51,28 @@ function _classifyNavKey(e) {
     }
 
     document.addEventListener('keydown', (e) => {
-        if (typeof isAppLocked === 'function' && isAppLocked()) return;
-
         const key = (e.key || '').toLowerCase();
         const code = e.code || '';
+
+        // ─── F5: обновление страницы ────────────────────────────
+        if (key === 'f5' || code === 'F5') {
+            e.preventDefault();
+            if (typeof window !== 'undefined' && window.location && typeof window.location.reload === 'function') {
+                window.location.reload();
+            }
+            return;
+        }
+
+        // ─── F11: переключение полноэкранного режима ───────────
+        if (key === 'f11' || code === 'F11') {
+            if (typeof toggleDesktopFullscreen === 'function') {
+                e.preventDefault();
+                toggleDesktopFullscreen();
+            }
+            return;
+        }
+
+        if (typeof isAppLocked === 'function' && isAppLocked()) return;
 
         // ─── [ / ]: заметки, Shift+[ / ]: события ──────────────
         // Физические коды клавиш: не зависят от раскладки.

@@ -108,6 +108,13 @@
                   <path d="M 70.5,58.5 Q 73.5,61 76,58" fill="none" stroke="${p.stroke}" stroke-width="1.8"/>
                   <ellipse cx="84.5" cy="54.5" rx="3.4" ry="2.6" transform="rotate(-10 84.5 54.5)" fill="${p.dark}" stroke="${p.stroke}" stroke-width="1.5"/>
                   ${prop ? `<g transform="translate(35,38)"><g class="prop">${prop}</g></g>` : ''}
+                  <g class="hh-santa-hat" transform="translate(12, 6) scale(0.9)">
+                    <path d="M 62,43 L 40,21 C 34,17.5 29,18 27,21.5 C 33,23 37,29 40,38 Z" fill="#dc2626" stroke="#7f1d1d" stroke-width="1.5" stroke-linejoin="round"/>
+                    <path d="M 55.5,40.5 L 39,23.5 C 35,21 31.5,21 29.5,22" fill="none" stroke="#ef4444" stroke-width="1.8" stroke-linecap="round"/>
+                    <ellipse cx="51" cy="41.2" rx="12" ry="4" transform="rotate(14 51 41.2)" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.3"/>
+                    <ellipse cx="51" cy="42.1" rx="9" ry="1.4" transform="rotate(14 51 42.1)" fill="#e2e8f0" opacity="0.65"/>
+                    <circle cx="27" cy="21.5" r="4.5" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.3"/>
+                  </g>
                 </g>
             </g>
         </svg>`;
@@ -2632,11 +2639,6 @@
             h.el.classList.add('sitting');
             faceDir(h, gr.left + window.scrollX > h.x ? 1 : -1);
 
-            const bubble = document.createElement('div');
-            bubble.className = 'hh-tetris-bubble';
-            h.el.appendChild(bubble);
-            st.bubble = bubble;
-
             const cols = 7;
             const gap = 2;
 
@@ -2946,7 +2948,6 @@
             const scenario = scenarioDefs[scenarioIdx];
             const pieces = scenario.pieces;
             const stepMs = scenario.stepMs;
-            bubble.textContent = scenario.startBubble;
             let clearedCount = 0;
 
             let dayCursor = 0;
@@ -2971,7 +2972,6 @@
                 void h.el.offsetWidth;
                 h.el.classList.add('hh-pacing-boop');
                 clearedCount += fullRows.length;
-                if (st.bubble) st.bubble.textContent = scenario.clearBubble;
                 for (let k = 0; k < 4; k++) spawnSparkNear(card);
                 await sleep(460);
 
@@ -3128,9 +3128,6 @@
 
                 await clearFullRows();
                 if (h.cancelled) return;
-                if (st.bubble && clearedCount === 0 && pIdx === pieces.length - 1) {
-                    st.bubble.textContent = scenario.clearBubble;
-                }
                 await sleep(Math.max(120, Math.round(stepMs * 1.2)), h);
             }
 

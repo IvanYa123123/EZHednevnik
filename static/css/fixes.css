@@ -2056,11 +2056,17 @@ body.widget-dragging #teachersSection:not(.is-vertical) #teachersCalendarsContai
 }
 /* === ЦЕНТРИРОВАНИЕ СТАТУС-СТРОКИ ПО ВЕРТИКАЛИ === */
 @media (min-width: 768px) {
-    #scheduleStatus {
+    .schedule-status-wrap {
         position: absolute;
         left: 50%;
         top: 50%;
         transform: translate(-50%, -50%);
+        margin: 0;
+        z-index: 2;
+    }
+    #scheduleStatus {
+        position: static;
+        transform: none;
         margin: 0;
     }
 }

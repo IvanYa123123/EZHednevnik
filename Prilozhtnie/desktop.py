@@ -374,6 +374,59 @@ class _TrayController:
             self.thread.join(timeout=2.0)
 
 
+WINDOW_PREFS_FILENAME = "window_prefs.json"
+
+
+def _window_prefs_path(data_dir=None):
+    base = data_dir
+    if not base:
+        try:
+            from blueprints import runtime
+            base = runtime.GLOBAL_DATA_DIR or runtime.DATA_DIR
+        except Exception:
+            base = None
+    if not base:
+        return ""
+    return os.path.join(base, WINDOW_PREFS_FILENAME)
+
+
+def read_window_prefs(data_dir=None):
+    path = _window_prefs_path(data_dir)
+    if path and os.path.isfile(path):
+        try:
+            import json
+            with open(path, "r", encoding="utf-8") as f:
+                data = json.load(f)
+            if isinstance(data, dict):
+                return {"start_fullscreen": bool(data.get("start_fullscreen", False))}
+        except Exception:
+            pass
+    return {"start_fullscreen": False}
+
+
+def save_window_prefs(prefs, data_dir=None):
+    path = _window_prefs_path(data_dir)
+    if not path:
+        return False
+    import json
+    import tempfile
+    clean = {"start_fullscreen": bool((prefs or {}).get("start_fullscreen", False))}
+    directory = os.path.dirname(os.path.abspath(path)) or "."
+    os.makedirs(directory, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(prefix=".wprefs-", suffix=".tmp", dir=directory)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            json.dump(clean, f, ensure_ascii=False)
+        os.replace(tmp, path)
+        return True
+    except BaseException:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        return False
+
+
 class _WindowApi:
     """Методы, доступные странице как window.pywebview.api."""
 
@@ -385,7 +438,22 @@ class _WindowApi:
         self._app_url = ""
         self._tray_unavailable = False
         self._pending_lock_reload = False
+        self._fullscreen = False
         self.force_exit = False
+
+    def is_fullscreen(self):
+        return bool(self._fullscreen)
+
+    def toggle_fullscreen(self):
+        if self._window is None:
+            return False
+        try:
+            self._window.toggle_fullscreen()
+            self._fullscreen = not self._fullscreen
+            return bool(self._fullscreen)
+        except Exception as e:
+            _log(f"не удалось переключить полноэкранный режим: {e}")
+            return bool(self._fullscreen)
 
     def hide_to_tray(self):
         if self._tray_unavailable:
@@ -587,7 +655,7 @@ def _apply_window_icon(window, icon_path):
         return applied
 
 
-def _bring_window_to_front(window):
+def _bring_window_to_front(window, fullscreen=False):
     """Гарантирует показ полноценного окна при запуске (даже после SW_HIDE)."""
     try:
         if window is not None:
@@ -609,15 +677,17 @@ def _bring_window_to_front(window):
         user32.IsIconic.argtypes = [wintypes.HWND]
         user32.IsIconic.restype = wintypes.BOOL
         user32.SetForegroundWindow.argtypes = [wintypes.HWND]
-        user32.ShowWindow(hwnd, SW_MAXIMIZE)
+        if not fullscreen:
+            user32.ShowWindow(hwnd, SW_MAXIMIZE)
         user32.SetForegroundWindow(hwnd)
     except Exception as e:
         _log(f"не удалось вывести окно на передний план: {e}")
 
 
-def _create_window(webview, url, icon_path=None):
+def _create_window(webview, url, icon_path=None, start_fullscreen=False):
     webview.settings["OPEN_EXTERNAL_LINKS_IN_BROWSER"] = True
     window_api = _WindowApi()
+    use_fullscreen = bool(start_fullscreen)
     window = webview.create_window(
         APP_TITLE,
         url=url,
@@ -628,11 +698,13 @@ def _create_window(webview, url, icon_path=None):
         text_select=True,
         confirm_close=False,
         hidden=False,
-        maximized=True,
+        maximized=not use_fullscreen,
+        fullscreen=use_fullscreen,
         js_api=window_api,
     )
     window_api._window = window
     window_api._app_url = url
+    window_api._fullscreen = use_fullscreen
     startup_state = {"shown": False}
 
     def _on_loaded():
@@ -644,7 +716,7 @@ def _create_window(webview, url, icon_path=None):
         _apply_window_icon(window, icon_path)
         if not startup_state["shown"]:
             startup_state["shown"] = True
-            _bring_window_to_front(window)
+            _bring_window_to_front(window, fullscreen=window_api._fullscreen)
 
     window.events.loaded += _on_loaded
     return window, window_api
@@ -764,10 +836,10 @@ def run_desktop(app, port, icon_path=None, storage_path=None,
             )
 
         url = f"http://127.0.0.1:{actual_port}"
+        data_dir = os.path.dirname(storage_path) if storage_path else None
         if os.name == "nt":
             try:
                 from . import shell_integration
-                data_dir = os.path.dirname(storage_path) if storage_path else None
                 shell_integration.register_app(
                     data_dir=data_dir,
                     exe_path=sys.executable,
@@ -776,9 +848,10 @@ def run_desktop(app, port, icon_path=None, storage_path=None,
                 )
             except Exception as e:
                 _log(f"регистрация приложения в Windows не выполнена: {e}")
+        start_fullscreen = bool(read_window_prefs(data_dir).get("start_fullscreen", False))
         try:
             window, window_api = _create_window(
-                webview, url, icon_path=icon_path)
+                webview, url, icon_path=icon_path, start_fullscreen=start_fullscreen)
         except Exception as e:
             server_runtime.shutdown_server(server)
             return _fail(
@@ -825,7 +898,7 @@ def run_desktop(app, port, icon_path=None, storage_path=None,
                     if _apply_window_icon(window, icon_path):
                         break
                     time.sleep(0.1)
-                _bring_window_to_front(window)
+                _bring_window_to_front(window, fullscreen=window_api._fullscreen)
 
             webview.start(
                 func=_on_webview_started,

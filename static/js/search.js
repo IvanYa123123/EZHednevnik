@@ -43,6 +43,7 @@ const SEARCHABLE_SETTINGS = [
     { name: 'Уведомление во время пары', tab: 'tab-general', target: 'settingsNotifAtStart', keywords: 'уведомление начало пары во время отметиться' },
     { name: 'Уведомление до конца пары', tab: 'tab-general', target: 'settingsNotifBeforeEnd', keywords: 'уведомление до конца пары завершение' },
     { name: 'Запускать при включении', tab: 'tab-general', target: 'settingsToggleAutostart', keywords: 'автозапуск запуск включение windows система приложение' },
+    { name: 'Открывать на полный экран (F11)', tab: 'tab-general', target: 'settingsToggleStartFullscreen', keywords: 'полный экран fullscreen f11 окно развернуть приложение' },
     { name: 'Спящий режим', tab: 'tab-general', target: 'settingsToggleSleepMode', keywords: 'ежик ёжики спящий режим светлячки анимация' },
 
     // === Виджеты (tab-widgets) ===
@@ -64,6 +65,7 @@ const SEARCHABLE_SETTINGS = [
     { name: 'Виджет: посещаемость (Pro)', tab: 'tab-widgets', target: 'settingsToggleWidgetAttendance', keywords: 'виджет посещаемость pro moodle' },
 
     // === Оформление / Темы (tab-appearance) ===
+    { name: 'Новогодняя атмосфера', tab: 'tab-appearance', target: 'settingsToggleNewYearMode', keywords: 'новый год новогодняя атмосфера снег колпаки сугробы ёлка елка счётчик счетчик зима праздник' },
     { name: 'Тема: Светлая', tab: 'tab-appearance', targetSelector: 'button[data-theme-id="light"]', keywords: 'оформление тема светлая базовые' },
     { name: 'Тема: Тёмная', tab: 'tab-appearance', targetSelector: 'button[data-theme-id="dark"]', keywords: 'оформление тема тёмная темная базовые' },
     { name: 'Особые темы: светлый / тёмный режим', tab: 'tab-appearance', target: 'specialThemesModeBtn', keywords: 'особые темы кружок режим светлый тёмный темный переключатель' },

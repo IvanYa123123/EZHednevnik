@@ -188,6 +188,30 @@ def autostart():
     })
 
 
+@bp.route("/api/window_prefs", methods=["GET", "POST"])
+@limiter.limit("60 per minute")
+def window_prefs():
+    """Настройки окна десктопного приложения (полный экран при запуске)."""
+    from Prilozhtnie import desktop as desktop_module
+    data_dir = runtime.GLOBAL_DATA_DIR or runtime.DATA_DIR
+    if request.method == "POST":
+        data = request.get_json(silent=True)
+        if not isinstance(data, dict):
+            return jsonify({"success": False, "error": "invalid json"}), 400
+        start_fullscreen = bool(data.get("start_fullscreen", False))
+        ok = desktop_module.save_window_prefs({"start_fullscreen": start_fullscreen}, data_dir=data_dir)
+        return jsonify({
+            "success": ok,
+            "supported": bool(runtime.DESKTOP_MODE),
+            "start_fullscreen": desktop_module.read_window_prefs(data_dir).get("start_fullscreen", False),
+        }), (200 if ok else 500)
+    prefs = desktop_module.read_window_prefs(data_dir)
+    return jsonify({
+        "supported": bool(runtime.DESKTOP_MODE),
+        "start_fullscreen": bool(prefs.get("start_fullscreen", False)),
+    })
+
+
 @bp.route("/api/notifications", methods=["GET", "POST"])
 @limiter.limit("60 per minute")
 def notifications_settings():

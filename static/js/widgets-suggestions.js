@@ -33,10 +33,13 @@ function _formatLabNums(labs) {
 }
 
 function _getSuggestionSubjectName(subjKey) {
+    let name;
     if (cachedSubjectSettings && cachedSubjectSettings[subjKey] && cachedSubjectSettings[subjKey].custom_name) {
-        return cachedSubjectSettings[subjKey].custom_name;
+        name = cachedSubjectSettings[subjKey].custom_name;
+    } else {
+        name = _parseSuggestionSubjectKey(subjKey).short;
     }
-    return _parseSuggestionSubjectKey(subjKey).short;
+    return (typeof truncateSubjectWords === 'function') ? truncateSubjectWords(name, 4) : name;
 }
 
 function _suggestionMinutes(value) {

@@ -491,6 +491,37 @@ class ShellIntegrationTests(unittest.TestCase):
                 runtime.DB_FILE = old_db
                 db._db_ready = old_ready
 
+    def test_fullscreen_pref_defaults_off_and_toggles(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            self.assertEqual(desktop.read_window_prefs(tmp), {"start_fullscreen": False})
+            self.assertTrue(desktop.save_window_prefs({"start_fullscreen": True}, tmp))
+            self.assertEqual(desktop.read_window_prefs(tmp), {"start_fullscreen": True})
+
+            fake_webview = mock.Mock()
+            fake_webview.settings = {}
+            class _Ev:
+                def __iadd__(self, fn):
+                    return self
+            fake_win = mock.Mock()
+            fake_win.events.loaded = _Ev()
+            fake_webview.create_window.return_value = fake_win
+
+            _w1, api1 = desktop._create_window(fake_webview, "http://127.0.0.1:5000", start_fullscreen=False)
+            kw1 = fake_webview.create_window.call_args.kwargs
+            self.assertEqual(kw1["fullscreen"], False)
+            self.assertEqual(kw1["maximized"], True)
+            self.assertFalse(api1.is_fullscreen())
+            self.assertTrue(api1.toggle_fullscreen())
+            fake_win.toggle_fullscreen.assert_called_once()
+            self.assertFalse(api1.toggle_fullscreen())
+
+            _w2, api2 = desktop._create_window(fake_webview, "http://127.0.0.1:5000", start_fullscreen=True)
+            kw2 = fake_webview.create_window.call_args.kwargs
+            self.assertEqual(kw2["fullscreen"], True)
+            self.assertEqual(kw2["maximized"], False)
+            self.assertTrue(api2.is_fullscreen())
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -13,7 +13,10 @@
             var t = localStorage.getItem('theme') || 'light';
             document.documentElement.setAttribute('data-theme', t);
             const isDarkInit = t === 'dark' || t === 'oled' || t === 'oled-warm' || t === 'oled-matrix' || t === 'oled-rose' || (typeof t === 'string' && t.endsWith('-dark'));
-document.documentElement.setAttribute('data-bs-theme', isDarkInit ? 'dark' : 'light');
+            document.documentElement.setAttribute('data-bs-theme', isDarkInit ? 'dark' : 'light');
+            if (localStorage.getItem('ezhNewYearMode') !== '0') {
+                document.documentElement.setAttribute('data-new-year', '1');
+            }
             if (t === 'custom') {
                 var raw = localStorage.getItem('customTheme');
                 if (raw) {
@@ -38,6 +41,7 @@ document.documentElement.setAttribute('data-bs-theme', isDarkInit ? 'dark' : 'li
     <link href="/static/css/fixes.css?v={{ app_version }}" rel="stylesheet">
     <link href="/static/css/hedgehog.css?v={{ app_version }}" rel="stylesheet">
     <link href="/static/css/teachers.css?v={{ app_version }}" rel="stylesheet">
+    <link href="/static/css/new-year.css?v={{ app_version }}" rel="stylesheet">
     <link href="/static/css/animations.css?v={{ app_version }}" rel="stylesheet">
     <link href="/static/css/sleep-mode.css?v={{ app_version }}" rel="stylesheet">
     <script src="/vendor/chart.umd.min.js?v={{ app_version }}"
@@ -121,6 +125,12 @@ document.documentElement.setAttribute('data-bs-theme', isDarkInit ? 'dark' : 'li
           <ellipse cx="66" cy="58" rx="3.2" ry="1.7" fill="var(--hh-body-shade, #dcb87c)" />
           <path d="M 70.5,58.5 Q 73.5,61 76,58" fill="none" stroke="var(--hh-stroke, #2a1505)" stroke-width="1.8" />
           <ellipse cx="84.5" cy="54.5" rx="3.4" ry="2.6" transform="rotate(-10 84.5 54.5)" fill="var(--hh-dark, #1f2937)" stroke="var(--hh-stroke, #2a1505)" stroke-width="1.5" />
+          <g class="hh-santa-hat" transform="translate(12, 6) scale(0.9)">
+            <path d="M 62,43 L 40,21 C 34,17.5 29,18 27,21.5 C 33,23 37,29 40,38 Z" fill="#dc2626" stroke="#7f1d1d" stroke-width="1.5" stroke-linejoin="round"/>
+            <path d="M 55.5,40.5 L 39,23.5 C 35,21 31.5,21 29.5,22" fill="none" stroke="#ef4444" stroke-width="1.8" stroke-linecap="round"/>
+            <ellipse cx="51" cy="41.2" rx="12" ry="4" transform="rotate(14 51 41.2)" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.3"/>
+            <circle cx="27" cy="21.5" r="4.5" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.3"/>
+          </g>
           <g class="hh-leg-1" style="transform-origin: 33px 68px;"><ellipse cx="33" cy="74" rx="3.4" ry="5.2" fill="var(--hh-body, #f5d9a8)" stroke="var(--hh-stroke, #2a1505)" stroke-width="2.2" /></g>
           <g class="hh-leg-3" style="transform-origin: 53px 68px;"><ellipse cx="53" cy="74" rx="3.4" ry="5.2" fill="var(--hh-body, #f5d9a8)" stroke="var(--hh-stroke, #2a1505)" stroke-width="2.2" /></g>
         </g>
@@ -139,6 +149,12 @@ document.documentElement.setAttribute('data-bs-theme', isDarkInit ? 'dark' : 'li
                 <h5 class="mb-0 fw-bold d-flex align-items-center brand-title" style="color: var(--accent); letter-spacing: -0.5px;">
                     <span class="ezh-logo-wrap" title="Прыгнуть">
                         <span id="ezh-logo" style="font-size: 2.2rem; line-height: 0.5; margin-right: 0px; margin-left: -5px; display: inline-block; transition: transform 0.05s linear; transform-origin: center;">🦔</span>
+                        <svg class="ezh-santa-hat" viewBox="0 0 38 28" aria-hidden="true">
+                          <path d="M6 21 L22 7 C27 4.5 31 5.5 31.5 8.5 C26.5 9.5 23.5 14 21 20 Z" fill="#dc2626" stroke="#7f1d1d" stroke-width="1.4" stroke-linejoin="round"/>
+                          <path d="M10.5 19 L23 8.5 C26 7 28.5 7.2 29.8 8.2" fill="none" stroke="#ef4444" stroke-width="1.6" stroke-linecap="round"/>
+                          <ellipse cx="14" cy="20.8" rx="10" ry="3.4" transform="rotate(-4 14 20.8)" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.2"/>
+                          <circle cx="31.5" cy="8.5" r="3.8" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.2"/>
+                        </svg>
                     </span>
                     <span>дневник</span>
                     <span id="app-mode-badge" class="app-mode-badge-stylish basic-mode ms-2" title="Нажмите для входа в Еж Про" onclick="openMoodleModal()">Basic</span>
@@ -147,7 +163,10 @@ document.documentElement.setAttribute('data-bs-theme', isDarkInit ? 'dark' : 'li
 
             <!-- Центральная колонка: статус -->
             <div class="col-12 col-md-4 text-center">
-                <div class="small schedule-status" id="scheduleStatus" style="margin-top: 0;"></div>
+                <div class="schedule-status-wrap">
+                    <div class="small schedule-status" id="scheduleStatus" style="margin-top: 0;"></div>
+                    <span class="new-year-countdown" id="newYearCountdown" aria-live="polite"></span>
+                </div>
             </div>
 
             <!-- Правая колонка: поиск, настройки, сегодня, неделя -->
@@ -1070,11 +1089,15 @@ document.documentElement.setAttribute('data-bs-theme', isDarkInit ? 'dark' : 'li
 
             <div class="settings-group" id="autostartSettingsRow" style="display: none;">
               <div class="settings-group-title">🖥 Приложение</div>
-              <label class="settings-row" for="settingsToggleAutostart">
+              <label class="settings-row" for="settingsToggleAutostart" id="autostartToggleRow">
                 <span class="settings-row-label">Запускать при включении</span>
                 <input class="form-check-input" type="checkbox" id="settingsToggleAutostart" onchange="toggleAutostart(this)">
               </label>
               <div id="autostartHint" class="settings-hint-box" style="display: none;"></div>
+              <label class="settings-row" for="settingsToggleStartFullscreen" id="fullscreenToggleRow" style="display: none;">
+                <span class="settings-row-label">Открывать на полный экран (F11)</span>
+                <input class="form-check-input" type="checkbox" id="settingsToggleStartFullscreen" onchange="toggleStartFullscreen(this)">
+              </label>
             </div>
 
             <div class="settings-group mb-0">
@@ -1209,6 +1232,15 @@ document.documentElement.setAttribute('data-bs-theme', isDarkInit ? 'dark' : 'li
             <div class="mb-3 p-3 bg-surface-alt rounded border d-flex justify-content-between align-items-center">
               <span class="small fw-bold text-secondary">Текущая тема:</span>
               <span class="badge bg-primary fs-6" id="currentThemeNameDisplay" style="font-size: 0.85em !important; padding: 6px 12px; border-radius: 8px;">Светлая</span>
+            </div>
+
+            <div class="mb-3 new-year-setting-row">
+              <label class="settings-row m-0" for="settingsToggleNewYearMode" data-bs-toggle="tooltip" title="Добавляет падающий снег, новогодние колпаки на ёжиках, сугробы на гранях и счётчик до Нового года">
+                <span class="settings-row-label fw-bold">🎄 Новогодняя атмосфера</span>
+                <div class="form-check form-switch m-0">
+                  <input class="form-check-input" type="checkbox" id="settingsToggleNewYearMode" onchange="if (typeof setNewYearMode === 'function') setNewYearMode(this.checked);">
+                </div>
+              </label>
             </div>
 
             <div class="theme-category">
@@ -1656,7 +1688,15 @@ document.documentElement.setAttribute('data-bs-theme', isDarkInit ? 'dark' : 'li
     <div class="modal-dialog modal-dialog-centered">
       <div class="modal-content role-modal border-0 shadow-lg">
         <div class="modal-body p-4 text-center">
-          <div class="role-logo">🦔</div>
+          <div class="role-logo-wrap">
+            <div class="role-logo">🦔</div>
+            <svg class="role-santa-hat" viewBox="0 0 38 28" aria-hidden="true">
+              <path d="M6 21 L22 7 C27 4.5 31 5.5 31.5 8.5 C26.5 9.5 23.5 14 21 20 Z" fill="#dc2626" stroke="#7f1d1d" stroke-width="1.4" stroke-linejoin="round"/>
+              <path d="M10.5 19 L23 8.5 C26 7 28.5 7.2 29.8 8.2" fill="none" stroke="#ef4444" stroke-width="1.6" stroke-linecap="round"/>
+              <ellipse cx="14" cy="20.8" rx="10" ry="3.4" transform="rotate(-4 14 20.8)" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.2"/>
+              <circle cx="31.5" cy="8.5" r="3.8" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.2"/>
+            </svg>
+          </div>
           <h4 class="fw-bold mb-1">Кто вы?</h4>
           <p class="text-muted small mb-4">Выберите режим работы. Потом его можно сменить в настройках.</p>
           <div class="role-options">
@@ -1954,6 +1994,7 @@ document.documentElement.setAttribute('data-bs-theme', isDarkInit ? 'dark' : 'li
 <script src="/static/js/hedgehog-poems.js?v={{ app_version }}"></script>
 <script src="/static/js/sleep-mode.js?v={{ app_version }}"></script>
 <script src="/static/js/moodle-pro.js?v={{ app_version }}"></script>
+<script src="/static/js/new-year.js?v={{ app_version }}"></script>
 <script src="/static/js/updater.js?v={{ app_version }}"></script>
 </body>
 </html>

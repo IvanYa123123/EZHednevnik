@@ -1044,12 +1044,15 @@ function renderFriendsCalendar(dir = null) {
                             validHttpLink = parsed.protocol === 'http:' || parsed.protocol === 'https:';
                         } catch (e) { validHttpLink = false; }
                     }
+                    const displayLessonShort = (typeof truncateSubjectWords === 'function')
+                        ? truncateSubjectWords(displayLesson, 4)
+                        : displayLesson;
                     if (validHttpLink) {
                         lessonHtml = `<a href="${escapeAttr(safeLink)}" target="_blank" rel="noopener noreferrer" class="text-decoration-none fw-bold"
                               style="color: var(--accent);"
-                              title="${escapeHtml(fItem.lesson)}">${escapeHtml(displayLesson)}</a>`;
+                              title="${escapeHtml(fItem.lesson)}">${escapeHtml(displayLessonShort)}</a>`;
                     } else {
-                        lessonHtml = `<span title="${escapeHtml(fItem.lesson)}">${escapeHtml(displayLesson)}</span>`;
+                        lessonHtml = `<span title="${escapeHtml(fItem.lesson)}">${escapeHtml(displayLessonShort)}</span>`;
                     }
 
                     let teacherHtml = (showTeacher && displayTeacher)

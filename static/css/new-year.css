@@ -1,0 +1,245 @@
+/* ============================================================
+   НОВОГОДНЯЯ АТМОСФЕРА (снег, сугробы, колпаки, обратный отсчёт)
+   Активируется атрибутом html[data-new-year="1"].
+   ============================================================ */
+
+/* --- Канвас падающего снега --- */
+.new-year-snow-canvas {
+    position: fixed;
+    inset: 0;
+    width: 100vw;
+    height: 100vh;
+    pointer-events: none;
+    z-index: 998;
+    opacity: 0;
+    transition: opacity 0.4s ease;
+}
+
+html[data-new-year="1"] .new-year-snow-canvas {
+    opacity: 1;
+}
+
+/* --- Новогодние колпаки на всех ёжиках --- */
+.hh-santa-hat,
+.ezh-santa-hat,
+.role-santa-hat {
+    display: none;
+    pointer-events: none;
+}
+
+html[data-new-year="1"] .hh-santa-hat {
+    display: inline;
+}
+
+html[data-new-year="1"] .ezh-santa-hat {
+    display: block;
+    position: absolute;
+    top: 0px;
+    left: 9px;
+    width: 21px;
+    height: 16px;
+    transform: rotate(-4deg);
+    filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.25));
+    z-index: 4;
+}
+
+.ezh-logo-wrap {
+    position: relative;
+}
+
+.role-logo-wrap {
+    position: relative;
+    display: inline-block;
+}
+
+html[data-new-year="1"] .role-santa-hat {
+    display: block;
+    position: absolute;
+    top: -1px;
+    left: 13px;
+    width: 26px;
+    height: 20px;
+    transform: rotate(-4deg);
+    filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.25));
+}
+
+/* --- Счётчик «До Нового года ...» рядом со статусом пар --- */
+.schedule-status-wrap {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    line-height: 1.2;
+    max-width: 100%;
+}
+
+.schedule-status-wrap #scheduleStatus {
+    position: static !important;
+    transform: none !important;
+    line-height: 1.2;
+    margin: 0 !important;
+}
+
+.new-year-countdown {
+    display: none;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 9px;
+    border-radius: 999px;
+    font-size: 0.78rem;
+    font-weight: 700;
+    line-height: 1.35;
+    white-space: nowrap;
+    letter-spacing: 0.01em;
+    color: #b91c1c;
+    background: linear-gradient(135deg, rgba(254, 242, 242, 0.95), rgba(224, 242, 254, 0.95));
+    border: 1px solid rgba(220, 38, 38, 0.28);
+    box-shadow: 0 1px 4px rgba(14, 165, 233, 0.14);
+}
+
+html[data-new-year="1"] .new-year-countdown {
+    display: inline-flex;
+}
+
+html[data-bs-theme="dark"][data-new-year="1"] .new-year-countdown {
+    color: #fecaca;
+    background: linear-gradient(135deg, rgba(127, 29, 29, 0.55), rgba(12, 74, 110, 0.55));
+    border-color: rgba(248, 113, 113, 0.38);
+    box-shadow: 0 0 10px rgba(186, 230, 253, 0.18);
+}
+
+/* --- Сугробы на верхних гранях всех основных панелей и карточек --- */
+html[data-new-year="1"] .controls-header,
+html[data-new-year="1"] .day-col,
+html[data-new-year="1"] .widget-card,
+html[data-new-year="1"] .modal-content,
+html[data-new-year="1"] .app-lock-card,
+html[data-new-year="1"] .schedule-item,
+html[data-new-year="1"] #friendsControlsPanel,
+html[data-new-year="1"] #teachersControlsPanel,
+html[data-new-year="1"] #roomControlsPanel {
+    position: relative;
+}
+
+/* Бесшовный волнистый сугроб (совпадают Y и горизонтальная касательная на x=0 и x=240) */
+html[data-new-year="1"] .controls-header::before,
+html[data-new-year="1"] .day-col::before,
+html[data-new-year="1"] .widget-card::before,
+html[data-new-year="1"] .modal-content::before,
+html[data-new-year="1"] .app-lock-card::before,
+html[data-new-year="1"] #friendsControlsPanel::before,
+html[data-new-year="1"] #teachersControlsPanel::before,
+html[data-new-year="1"] #roomControlsPanel::before {
+    content: '';
+    position: absolute;
+    left: -1px;
+    right: -1px;
+    top: -4px;
+    height: 11px;
+    pointer-events: none;
+    z-index: 6;
+    border-radius: 8px 8px 0 0;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 240 16' preserveAspectRatio='none'%3E%3Cpath d='M0,7 C20,7 28,2 48,2 C68,2 76,7 96,7 C116,7 128,1 152,1 C176,1 186,6 206,6 C222,6 228,7 240,7 L240,11 C226,11 214,13 196,13 C176,13 164,10 144,10 C124,10 112,14 90,14 C68,14 54,10 34,10 C18,10 10,11 0,11 Z' fill='%23dbeafe'/%3E%3Cpath d='M0,6 C20,6 28,1.5 48,1.5 C68,1.5 76,6 96,6 C116,6 128,0.8 152,0.8 C176,0.8 186,5 206,5 C222,5 228,6 240,6 L240,8.5 C224,8.5 212,10 194,10 C174,10 162,7.5 142,7.5 C122,7.5 110,10.5 88,10.5 C66,10.5 52,7.5 32,7.5 C16,7.5 10,8.5 0,8.5 Z' fill='%23ffffff'/%3E%3C/svg%3E");
+    background-repeat: repeat-x;
+    background-size: 240px 11px;
+    filter: drop-shadow(0 2px 2px rgba(100, 149, 237, 0.24));
+}
+
+/* Шапка — чуть пышнее сугроб */
+html[data-new-year="1"] .controls-header::before {
+    top: -5px;
+    height: 13px;
+    background-size: 240px 13px;
+    z-index: 12;
+}
+
+/* Модалки и блокировка — аккуратный слой на верхней грани */
+html[data-new-year="1"] .modal-content::before,
+html[data-new-year="1"] .app-lock-card::before {
+    top: -5px;
+    height: 12px;
+    z-index: 10;
+}
+
+/* Внутри тёмной/OLED тем снег чуть контрастнее, с мягким ледяным свечением */
+html[data-bs-theme="dark"][data-new-year="1"] .controls-header::before,
+html[data-bs-theme="dark"][data-new-year="1"] .day-col::before,
+html[data-bs-theme="dark"][data-new-year="1"] .widget-card::before,
+html[data-bs-theme="dark"][data-new-year="1"] .modal-content::before,
+html[data-bs-theme="dark"][data-new-year="1"] .app-lock-card::before,
+html[data-bs-theme="dark"][data-new-year="1"] #friendsControlsPanel::before,
+html[data-bs-theme="dark"][data-new-year="1"] #teachersControlsPanel::before,
+html[data-bs-theme="dark"][data-new-year="1"] #roomControlsPanel::before {
+    filter: drop-shadow(0 2px 4px rgba(186, 230, 253, 0.35));
+}
+
+/* Тонкая снежная каёмка на верхних гранях карточек пар */
+html[data-new-year="1"] .schedule-item::before {
+    content: '';
+    position: absolute;
+    left: 2px;
+    right: 2px;
+    top: 0;
+    height: 5px;
+    pointer-events: none;
+    z-index: 2;
+    border-radius: 6px 6px 0 0;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 8' preserveAspectRatio='none'%3E%3Cpath d='M0,3 C10,3 15,0.8 25,0.8 C35,0.8 40,3 52,3 C64,3 72,0.6 84,0.6 C96,0.6 106,3 120,3 L120,5.5 C106,5.5 96,7 82,7 C68,7 60,5 46,5 C32,5 22,7 10,7 C4,7 2,5.5 0,5.5 Z' fill='%23f8fcff' fill-opacity='0.94'/%3E%3C/svg%3E");
+    background-repeat: repeat-x;
+    background-size: 120px 5px;
+    filter: drop-shadow(0 1px 1px rgba(59, 130, 246, 0.16));
+}
+
+/* --- Случайные снеговики (расставляются JS без пересечений, не на шапке) --- */
+.new-year-snowman {
+    position: absolute;
+    top: -27px;
+    width: 26px;
+    height: 30px;
+    pointer-events: none;
+    z-index: 14;
+    background-repeat: no-repeat;
+    background-size: contain;
+    filter: drop-shadow(0 2px 3px rgba(15, 23, 42, 0.24));
+}
+
+.new-year-snowman.ny-snowman-lg {
+    top: -31px;
+    width: 30px;
+    height: 34px;
+}
+
+.new-year-snowman.ny-snowman-tophat-red {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 42'%3E%3Cellipse cx='18' cy='32' rx='11' ry='9' fill='%23ffffff' stroke='%23cbd5e1' stroke-width='1.2'/%3E%3Cellipse cx='18' cy='35.5' rx='7.5' ry='2.4' fill='%23e2e8f0' opacity='0.5'/%3E%3Ccircle cx='18' cy='18.5' r='7.6' fill='%23ffffff' stroke='%23cbd5e1' stroke-width='1.2'/%3E%3Ccircle cx='18' cy='29' r='1.3' fill='%231e293b'/%3E%3Ccircle cx='18' cy='33.5' r='1.3' fill='%231e293b'/%3E%3Ccircle cx='15.5' cy='17' r='1.15' fill='%230f172a'/%3E%3Ccircle cx='20.5' cy='17' r='1.15' fill='%230f172a'/%3E%3Cpath d='M18,18.8 L24,20 L18,20.9 Z' fill='%23f97316'/%3E%3Crect x='11' y='10' width='14' height='2.6' rx='1.1' fill='%231e293b'/%3E%3Crect x='13.2' y='2.5' width='9.6' height='8.2' rx='1.2' fill='%231e293b'/%3E%3Crect x='13.2' y='8.2' width='9.6' height='1.6' fill='%23dc2626'/%3E%3C/svg%3E");
+}
+
+.new-year-snowman.ny-snowman-tophat-blue {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 42'%3E%3Cellipse cx='18' cy='32' rx='11' ry='9' fill='%23ffffff' stroke='%23cbd5e1' stroke-width='1.2'/%3E%3Cellipse cx='18' cy='35.5' rx='7.5' ry='2.4' fill='%23e2e8f0' opacity='0.5'/%3E%3Ccircle cx='18' cy='18.5' r='7.6' fill='%23ffffff' stroke='%23cbd5e1' stroke-width='1.2'/%3E%3Ccircle cx='18' cy='29' r='1.3' fill='%231e293b'/%3E%3Ccircle cx='18' cy='33.5' r='1.3' fill='%231e293b'/%3E%3Ccircle cx='15.5' cy='17' r='1.15' fill='%230f172a'/%3E%3Ccircle cx='20.5' cy='17' r='1.15' fill='%230f172a'/%3E%3Cpath d='M18,18.8 L24,20 L18,20.9 Z' fill='%23f97316'/%3E%3Crect x='11' y='10' width='14' height='2.6' rx='1.1' fill='%231e293b'/%3E%3Crect x='13.2' y='2.5' width='9.6' height='8.2' rx='1.2' fill='%231e293b'/%3E%3Crect x='13.2' y='8.2' width='9.6' height='1.6' fill='%232563eb'/%3E%3C/svg%3E");
+}
+
+.new-year-snowman.ny-snowman-beanie-red {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 42'%3E%3Cellipse cx='18' cy='32' rx='11' ry='9' fill='%23ffffff' stroke='%23cbd5e1' stroke-width='1.2'/%3E%3Cellipse cx='18' cy='35.5' rx='7.5' ry='2.4' fill='%23e2e8f0' opacity='0.5'/%3E%3Ccircle cx='18' cy='18.5' r='7.6' fill='%23ffffff' stroke='%23cbd5e1' stroke-width='1.2'/%3E%3Ccircle cx='18' cy='29' r='1.3' fill='%231e293b'/%3E%3Ccircle cx='18' cy='33.5' r='1.3' fill='%231e293b'/%3E%3Ccircle cx='15.5' cy='17' r='1.15' fill='%230f172a'/%3E%3Ccircle cx='20.5' cy='17' r='1.15' fill='%230f172a'/%3E%3Cpath d='M18,18.8 L24,20 L18,20.9 Z' fill='%23f97316'/%3E%3Cpath d='M10.8,13.5 C12.4,6 23.6,6 25.2,13.5 Z' fill='%23dc2626'/%3E%3Cellipse cx='18' cy='13.2' rx='8' ry='2.3' fill='%23ffffff' stroke='%23cbd5e1' stroke-width='0.9'/%3E%3Ccircle cx='18' cy='5' r='2.5' fill='%23ffffff' stroke='%23cbd5e1' stroke-width='0.9'/%3E%3C/svg%3E");
+}
+
+.new-year-snowman.ny-snowman-beanie-blue {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 42'%3E%3Cellipse cx='18' cy='32' rx='11' ry='9' fill='%23ffffff' stroke='%23cbd5e1' stroke-width='1.2'/%3E%3Cellipse cx='18' cy='35.5' rx='7.5' ry='2.4' fill='%23e2e8f0' opacity='0.5'/%3E%3Ccircle cx='18' cy='18.5' r='7.6' fill='%23ffffff' stroke='%23cbd5e1' stroke-width='1.2'/%3E%3Ccircle cx='18' cy='29' r='1.3' fill='%231e293b'/%3E%3Ccircle cx='18' cy='33.5' r='1.3' fill='%231e293b'/%3E%3Ccircle cx='15.5' cy='17.2' r='1.15' fill='%230f172a'/%3E%3Ccircle cx='20.5' cy='17.2' r='1.15' fill='%230f172a'/%3E%3Cpath d='M18,18.8 L12,20 L18,20.9 Z' fill='%23f97316'/%3E%3Cpath d='M10.8,13.5 C12.4,6 23.6,6 25.2,13.5 Z' fill='%232563eb'/%3E%3Cellipse cx='18' cy='13.2' rx='8' ry='2.3' fill='%23ffffff' stroke='%23cbd5e1' stroke-width='0.9'/%3E%3Ccircle cx='18' cy='5' r='2.5' fill='%23ffffff' stroke='%23cbd5e1' stroke-width='0.9'/%3E%3C/svg%3E");
+}
+
+/* Чуть больше воздуха под шапкой, чтобы снеговики на календаре и мини-календаре не прятались за шапкой */
+html[data-new-year="1"] .controls-header {
+    margin-bottom: 32px !important;
+}
+
+/* Снег на кнопке «Сегодня» и строке настроек новогодней атмосферы */
+.new-year-setting-row {
+    border-radius: 10px;
+    padding: 8px 10px;
+    border: 1px dashed rgba(220, 38, 38, 0.3);
+    background: linear-gradient(135deg, rgba(254, 242, 242, 0.45), rgba(224, 242, 254, 0.45));
+}
+
+html[data-bs-theme="dark"] .new-year-setting-row {
+    border-color: rgba(248, 113, 113, 0.32);
+    background: linear-gradient(135deg, rgba(127, 29, 29, 0.22), rgba(12, 74, 110, 0.22));
+}

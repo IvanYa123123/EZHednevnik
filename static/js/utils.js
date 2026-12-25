@@ -129,6 +129,18 @@ function getDisplaySubjectKey(subjKey) {
     return subjKey;
 }
 
+function truncateSubjectWords(name, maxWords = 4) {
+    const raw = String(name == null ? '' : name).trim();
+    if (!raw) return '';
+    // Сохраняем суффикс типа занятия в скобках в конце, например « (ЛЗ)» или « (ПЗ)»
+    const suffixMatch = raw.match(/(\s+\([^()]+\))$/);
+    const suffix = suffixMatch ? suffixMatch[1] : '';
+    const base = suffix ? raw.slice(0, -suffix.length).trim() : raw;
+    const words = base.split(/\s+/).filter(Boolean);
+    if (words.length <= maxWords) return raw;
+    return `${words.slice(0, maxWords).join(' ')}...${suffix}`;
+}
+
 function plural(n, one, few, many) {
     let mod10 = n % 10;
     let mod100 = n % 100;

@@ -2643,3 +2643,135 @@ test('dev-mode records full user actions, fetch calls, console.info/log, and mas
     assert.ok(!copied.includes('SECRET123'), 'token leaked into dev logs!');
     assert.ok(copied.includes('[ACTION] [ui.click] button#refreshBtn'), copied);
 });
+
+test('new-year mode toggles attribute, snow canvas, countdown, Santa hats, snow caps, and search entry', () => {
+    const html = fs.readFileSync(path.join(ROOT, 'templates', 'index.html'), 'utf8');
+    const css = fs.readFileSync(path.join(ROOT, 'static', 'css', 'new-year.css'), 'utf8');
+    const sleepJs = fs.readFileSync(path.join(ROOT, 'static', 'js', 'sleep-mode.js'), 'utf8');
+
+    assert.ok(html.includes('id="settingsToggleNewYearMode"'));
+    assert.ok(html.includes('id="newYearCountdown"'));
+    assert.ok(html.includes('class="ezh-santa-hat"'));
+    assert.ok(html.includes('class="hh-santa-hat"'));
+    assert.ok(html.includes('class="role-santa-hat"'));
+    assert.ok(html.includes('/static/css/new-year.css'));
+    assert.ok(html.includes('/static/js/new-year.js'));
+    assert.ok(sleepJs.includes('class="hh-santa-hat"'));
+    assert.ok(css.includes('.controls-header::before'));
+    assert.ok(css.includes('.day-col::before'));
+    assert.ok(css.includes('.widget-card::before'));
+    assert.ok(css.includes('.modal-content::before'));
+    assert.ok(!html.includes('id="fullscreenToggleBtn"'), 'fullscreen header button must be removed');
+    assert.ok(html.includes('id="settingsToggleStartFullscreen"'));
+    assert.ok(css.includes('.new-year-snowman'));
+    assert.ok(!css.includes('.controls-header::after'));
+
+    const storage = new Map();
+    const attrs = new Map();
+    const classes = new Set();
+    const children = [];
+    const countdownEl = { textContent: '' };
+    const toggleEl = { checked: false };
+    const mockCanvas = {
+        id: '', className: '', style: {}, width: 0, height: 0, parentNode: null,
+        setAttribute() {},
+        getContext: () => ({ setTransform() {}, clearRect() {}, beginPath() {}, arc() {}, fill() {} }),
+    };
+    const doc = {
+        hidden: false,
+        documentElement: {
+            getAttribute: (k) => attrs.get(k) || null,
+            setAttribute: (k, v) => attrs.set(k, v),
+            removeAttribute: (k) => attrs.delete(k),
+        },
+        body: {
+            classList: { add: (c) => classes.add(c), remove: (c) => classes.delete(c) },
+            appendChild: (el) => { el.parentNode = doc.body; children.push(el); },
+            removeChild: (el) => { const idx = children.indexOf(el); if (idx >= 0) children.splice(idx, 1); el.parentNode = null; },
+        },
+        getElementById: (id) => {
+            if (id === 'newYearCountdown') return countdownEl;
+            if (id === 'settingsToggleNewYearMode') return toggleEl;
+            return null;
+        },
+        querySelector: () => null,
+        querySelectorAll: () => [],
+        createElement: () => Object.assign({}, mockCanvas),
+        addEventListener() {},
+    };
+    const win = {
+        innerWidth: 1280, innerHeight: 720, devicePixelRatio: 1,
+        addEventListener() {},
+    };
+    const ctx = load('new-year.js', {
+        window: win,
+        document: doc,
+        localStorage: {
+            getItem: (k) => (storage.has(k) ? storage.get(k) : null),
+            setItem: (k, v) => storage.set(k, String(v)),
+            removeItem: (k) => storage.delete(k),
+        },
+        requestAnimationFrame: () => 1,
+        cancelAnimationFrame: () => {},
+        setInterval: () => 1,
+        clearInterval: () => {},
+        setTimeout: (fn) => { return 1; },
+        clearTimeout: () => {},
+    });
+
+    assert.equal(win.formatNewYearCountdown(new Date(2026, 11, 25, 19, 0, 0)), '🎄 До Нового года: 6 дней 05:00:00');
+    assert.equal(win.formatNewYearCountdown(new Date(2027, 0, 1, 12, 0, 0)), '🎉 С Новым годом!');
+
+    assert.equal(win.isNewYearModeEnabled(), true);
+    win.setNewYearMode(true);
+    assert.equal(storage.get('ezhNewYearMode'), '1');
+    assert.equal(attrs.get('data-new-year'), '1');
+    assert.equal(classes.has('new-year-mode'), true);
+    assert.equal(children.length, 1);
+    assert.equal(toggleEl.checked, true);
+    assert.ok(countdownEl.textContent.includes('До Нового года') || countdownEl.textContent.includes('С Новым годом'));
+
+    win.setNewYearMode(false);
+    assert.equal(storage.get('ezhNewYearMode'), '0');
+    assert.equal(win.isNewYearModeEnabled(), false);
+    assert.equal(attrs.has('data-new-year'), false);
+    assert.equal(children.length, 0);
+    assert.equal(countdownEl.textContent, '');
+    assert.equal(toggleEl.checked, false);
+
+    // Проверка поиска
+    const sCtx = load('search.js', {
+        isDevModeEnabled: () => false,
+        document: { getElementById: () => null, querySelector: () => null, querySelectorAll: () => [] },
+    });
+    assert.ok(sCtx._searchSettings('новогод').length > 0);
+    assert.ok(sCtx._searchSettings('снег').length > 0);
+    assert.ok(sCtx._searchSettings('колпак').length > 0);
+});
+
+test('F5 reloads page, Tetris has no thought bubble, and truncateSubjectWords caps at 4 words', () => {
+    let reloaded = 0;
+    let prevented = 0;
+    const keyHandlers = [];
+    load('hotkeys.js', {
+        isAppLocked: () => true,
+        window: { location: { reload() { reloaded += 1; } } },
+        document: {
+            addEventListener: (ev, fn) => { if (ev === 'keydown') keyHandlers.push(fn); },
+            querySelector: () => null,
+            getElementById: () => null,
+        },
+    });
+    keyHandlers[0]({ key: 'F5', code: 'F5', preventDefault() { prevented += 1; } });
+    assert.equal(prevented, 1);
+    assert.equal(reloaded, 1);
+
+    const sleepSrc = fs.readFileSync(path.join(ROOT, 'static', 'js', 'sleep-mode.js'), 'utf8');
+    assert.ok(!sleepSrc.includes("bubble.className = 'hh-tetris-bubble'"));
+
+    const uCtx = load('utils.js', { cachedSubjectSettings: {} });
+    assert.equal(uCtx.truncateSubjectWords('Физика'), 'Физика');
+    assert.equal(uCtx.truncateSubjectWords('Основы российской государственности'), 'Основы российской государственности');
+    assert.equal(uCtx.truncateSubjectWords('Безопасность жизнедеятельности и охрана труда'), 'Безопасность жизнедеятельности и охрана...');
+    assert.equal(uCtx.truncateSubjectWords('Программирование на языках высокого уровня (ЛЗ)'), 'Программирование на языках высокого... (ЛЗ)');
+});

@@ -265,25 +265,88 @@ function updateSettingsGroupValue() {
 }
 
 let _autostartBusy = false;
+let _fullscreenPrefBusy = false;
+let _autostartSupported = false;
+let _desktopWindowSupported = false;
+
+function _syncAppSettingsGroupVisibility() {
+    const group = document.getElementById('autostartSettingsRow');
+    if (group) group.style.display = (_autostartSupported || _desktopWindowSupported) ? '' : 'none';
+}
 
 async function refreshAutostartSetting() {
-    const row = document.getElementById('autostartSettingsRow');
+    const row = document.getElementById('autostartToggleRow') || document.getElementById('autostartSettingsRow');
     const toggle = document.getElementById('settingsToggleAutostart');
     const hint = document.getElementById('autostartHint');
     if (!row || !toggle) return;
     try {
         const data = await apiGet('/api/autostart');
-        if (!data.supported) {
-            row.style.display = 'none';
-            return;
+        _autostartSupported = !!data.supported;
+        row.style.display = _autostartSupported ? '' : 'none';
+        if (_autostartSupported) {
+            toggle.checked = !!data.enabled;
+            if (hint) hint.style.display = 'none';
         }
-        row.style.display = '';
-        toggle.checked = !!data.enabled;
-        if (hint) hint.style.display = 'none';
     } catch (e) {
+        _autostartSupported = false;
         row.style.display = 'none';
     }
+    _syncAppSettingsGroupVisibility();
 }
+
+async function refreshWindowPrefs() {
+    const fsRow = document.getElementById('fullscreenToggleRow');
+    const fsToggle = document.getElementById('settingsToggleStartFullscreen');
+    const meta = document.querySelector('meta[name="ezh-desktop"]');
+    const isDesktop = Boolean(meta && meta.getAttribute('content') === '1');
+    _desktopWindowSupported = isDesktop;
+    if (fsRow) fsRow.style.display = isDesktop ? '' : 'none';
+    if (fsToggle && isDesktop) {
+        try {
+            const data = await apiGet('/api/window_prefs');
+            fsToggle.checked = Boolean(data && data.start_fullscreen);
+        } catch (e) { /* ignore */ }
+    }
+    _syncAppSettingsGroupVisibility();
+}
+
+async function toggleStartFullscreen(input) {
+    if (_fullscreenPrefBusy || !input) return;
+    _fullscreenPrefBusy = true;
+    input.disabled = true;
+    try {
+        const data = await apiPost('/api/window_prefs', { start_fullscreen: !!input.checked });
+        if (!data || !data.success) throw new Error('window_prefs failed');
+        input.checked = !!data.start_fullscreen;
+    } catch (e) {
+        input.checked = !input.checked;
+    } finally {
+        input.disabled = false;
+        _fullscreenPrefBusy = false;
+    }
+}
+
+async function toggleDesktopFullscreen() {
+    try {
+        if (window.pywebview && window.pywebview.api && typeof window.pywebview.api.toggle_fullscreen === 'function') {
+            await window.pywebview.api.toggle_fullscreen();
+            return true;
+        }
+    } catch (e) { /* fallback to browser fullscreen */ }
+    try {
+        if (!document.fullscreenElement && document.documentElement && document.documentElement.requestFullscreen) {
+            await document.documentElement.requestFullscreen();
+            return true;
+        }
+        if (document.fullscreenElement && document.exitFullscreen) {
+            await document.exitFullscreen();
+            return true;
+        }
+    } catch (e) { /* ignore */ }
+    return false;
+}
+
+
 
 async function toggleAutostart(input) {
     if (_autostartBusy) return;
@@ -438,6 +501,7 @@ function openSettingsModal(initialTabId) {
     // после входа в Pro, когда applyWidgetVisibility ещё не вызывался.
     if (typeof applyWidgetVisibility === 'function') applyWidgetVisibility();
     refreshAutostartSetting();
+    refreshWindowPrefs();
 }
 
 function openWidgetsSettings() {

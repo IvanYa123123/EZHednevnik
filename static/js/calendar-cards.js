@@ -140,9 +140,15 @@ function _renderPairCard(item) {
         } catch (e) { /* некорректная ссылка — оставляем текстом */ }
     }
 
+    const displayLessonShort = (typeof truncateSubjectWords === 'function')
+        ? truncateSubjectWords(displayLesson, 4)
+        : displayLesson;
+    const lessonTooltip = (customName && customName !== origLesson)
+        ? `${displayLesson} (${origLesson})`
+        : displayLesson;
     let lessonHtml = safeHref
-        ? `<a href="${escapeAttr(safeHref)}" target="_blank" rel="noopener noreferrer" class="text-decoration-none fw-bold" style="color: var(--accent);" title="${escapeHtml(origLesson)}">${escapeHtml(displayLesson)}</a>`
-        : `<span title="${escapeHtml(origLesson)}">${escapeHtml(displayLesson)}</span>`;
+        ? `<a href="${escapeAttr(safeHref)}" target="_blank" rel="noopener noreferrer" class="text-decoration-none fw-bold" style="color: var(--accent);" title="${escapeHtml(lessonTooltip)}">${escapeHtml(displayLessonShort)}</a>`
+        : `<span title="${escapeHtml(lessonTooltip)}">${escapeHtml(displayLessonShort)}</span>`;
 
     const settingsBtnHtml = !item.is_custom
         ? `<button type="button" class="schedule-subject-settings-btn" onclick="openSubjectSettings('${safeSubjectKey}')" title="Настроить предмет" aria-label="Настроить предмет">⚙️</button>`
