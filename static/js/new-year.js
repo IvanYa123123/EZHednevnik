@@ -332,7 +332,12 @@
         }
         ['friendsControlsPanel', 'teachersControlsPanel', 'roomControlsPanel'].forEach((id) => {
             const el = document.getElementById(id);
-            if (_isVisibleEl(el)) hosts.push({ key: `panel:${id}`, el });
+            if (!el || !_isVisibleEl(el)) return;
+            if (el.closest && el.closest('[data-draggable-section].is-vertical')) return;
+            hosts.push({ key: `panel:${id}`, el });
+        });
+        document.querySelectorAll('.friend-vertical-card, .teacher-vertical-card').forEach((el, idx) => {
+            if (_isVisibleEl(el)) hosts.push({ key: `vcard:${idx}`, el });
         });
         return hosts;
     }
@@ -349,6 +354,11 @@
         }
         if (key.startsWith('panel:')) {
             return document.getElementById(key.slice(6));
+        }
+        if (key.startsWith('vcard:')) {
+            const idx = parseInt(key.slice(6), 10);
+            const cards = document.querySelectorAll('.friend-vertical-card, .teacher-vertical-card');
+            return Number.isInteger(idx) && idx >= 0 && idx < cards.length ? cards[idx] : null;
         }
         return null;
     }

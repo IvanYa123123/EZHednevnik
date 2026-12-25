@@ -156,6 +156,7 @@ class UpdaterTests(unittest.TestCase):
 
         with mock.patch.object(updater.os, "name", "nt"), \
                 mock.patch.object(sys, "frozen", True, create=True), \
+                mock.patch.object(updater, "_is_onefile_bootloader", return_value=True), \
                 mock.patch.object(sys, "executable", os.path.join(self._tmp.name, "EzhPortable.exe")), \
                 mock.patch.object(updater.subprocess, "Popen") as popen_mock, \
                 mock.patch.object(updater.threading, "Timer") as timer_mock:

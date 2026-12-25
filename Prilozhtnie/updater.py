@@ -16,7 +16,7 @@ from blueprints import runtime
 
 DEFAULT_GITHUB_REPO = "IvanYa123123/EZHednevnik"
 CHECK_INTERVAL_SEC = 6 * 60 * 60
-INITIAL_CHECK_DELAY_SEC = 8.0
+INITIAL_CHECK_DELAY_SEC = 2.0
 MAX_DOWNLOAD_BYTES = 300 * 1024 * 1024
 
 _REPO_RE = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")

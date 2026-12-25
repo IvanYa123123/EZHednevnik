@@ -3,6 +3,9 @@
 (function () {
     let _pollTimer = null;
     let _bgTimer = null;
+    let _startupPollTimer = null;
+    let _startupPollAttempts = 0;
+    let _startupCheckTriggered = false;
     let _lastStatus = null;
 
     function _isLocked() {
@@ -96,6 +99,46 @@
             clearInterval(_pollTimer);
             _pollTimer = null;
         }
+    }
+
+    function _stopStartupPoll() {
+        if (_startupPollTimer) {
+            clearTimeout(_startupPollTimer);
+            _startupPollTimer = null;
+        }
+    }
+
+    function _maybeScheduleStartupPoll(st) {
+        if (!st || _isLocked()) {
+            _stopStartupPoll();
+            return;
+        }
+        const needsWait = Boolean(
+            st.configured
+            && st.auto_check !== false
+            && (!st.checked_at || st.state === 'checking')
+        );
+        if (!needsWait || _startupPollAttempts >= 8) {
+            _stopStartupPoll();
+            return;
+        }
+        _stopStartupPoll();
+        _startupPollAttempts += 1;
+        _startupPollTimer = setTimeout(async () => {
+            _startupPollTimer = null;
+            if (_isLocked()) return;
+            if (!_startupCheckTriggered && _startupPollAttempts >= 3 && !st.checked_at && st.state === 'idle') {
+                _startupCheckTriggered = true;
+                try {
+                    const data = await apiPost('/api/update/check', { force: false });
+                    _renderStatus(data);
+                    return;
+                } catch (e) {
+                    /* fall through to normal status refresh */
+                }
+            }
+            refreshUpdateStatus(true);
+        }, 2000);
     }
 
     function _startFastPoll() {
@@ -245,11 +288,12 @@
             }
         }
 
-        if (st.state === 'downloading' || st.state === 'installing') {
+        if (st.state === 'downloading' || st.state === 'installing' || st.state === 'checking') {
             _startFastPoll();
         } else {
             _stopFastPoll();
         }
+        _maybeScheduleStartupPoll(st);
     }
 
     async function refreshUpdateStatus(silent = false) {

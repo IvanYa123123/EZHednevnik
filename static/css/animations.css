@@ -126,10 +126,41 @@
     100% { transform: scale(1); }
 }
 
-/* --- Мини-календарь и бейдж недели: мелкая реакция на курсор --- */
+/* --- Мини-календарь и бейдж недели: плавное обновление и реакция на курсор --- */
+.mini-cal-day {
+    transition: background-color 0.42s ease, border-color 0.42s ease, color 0.42s ease;
+}
+.mini-cal-grid.mini-cal-enter-fade {
+    animation: miniCalFade 0.52s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.mini-cal-grid.mini-cal-enter-next {
+    animation: miniCalSlideNext 0.58s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.mini-cal-grid.mini-cal-enter-prev {
+    animation: miniCalSlidePrev 0.58s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.mini-cal-title-fade {
+    animation: miniCalTitleFade 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes miniCalFade {
+    from { opacity: 0.15; transform: translateY(4px); }
+    to   { opacity: 1;    transform: translateY(0); }
+}
+@keyframes miniCalSlideNext {
+    from { opacity: 0.12; transform: translateX(12px); }
+    to   { opacity: 1;    transform: translateX(0); }
+}
+@keyframes miniCalSlidePrev {
+    from { opacity: 0.12; transform: translateX(-12px); }
+    to   { opacity: 1;    transform: translateX(0); }
+}
+@keyframes miniCalTitleFade {
+    from { opacity: 0.2; transform: translateY(2px); }
+    to   { opacity: 1;   transform: translateY(0); }
+}
 .mini-cal-num {
     display: inline-block;
-    transition: transform 0.15s ease;
+    transition: transform 0.2s ease;
 }
 .mini-cal-day:not(.mini-cal-empty):hover .mini-cal-num {
     transform: scale(1.12);
@@ -151,7 +182,11 @@
     }
     #rightWidgetsZone > .widget-card,
     #underCalendarWidgetsZone > .widget-card,
-    #mainColumnSections > [data-draggable-section] {
+    #mainColumnSections > [data-draggable-section],
+    .mini-cal-grid.mini-cal-enter-fade,
+    .mini-cal-grid.mini-cal-enter-next,
+    .mini-cal-grid.mini-cal-enter-prev,
+    .mini-cal-title-fade {
         animation: none !important;
     }
 }

@@ -51,7 +51,10 @@ function makeDom() {
 function customScheduleContext() {
     const els = makeDom();
     const ctx = load('custom-schedule.js', {
-        document: { getElementById: id => els[id] || null },
+        document: {
+            getElementById: id => els[id] || null,
+            querySelector: () => null,
+        },
         bootstrap: {
             Modal: class {
                 static getInstance() { return null; }
@@ -653,6 +656,7 @@ test('suggestions: loads an untracked teacher schedule automatically', async () 
     ctx.cachedLabs = { 'X (ЛЗ)': { total: 10 } };
     ctx.cachedSubjectSettings = { 'X (ЛЗ)': { teacher: 'T' } };
     ctx.cachedSchedule = [
+        { date: '2026-11-25', time_range: '08:30 - 10:00', lesson: 'X', type_name: 'ЛЗ', n: 1, teacher: 'T', location: 'A' },
         { date: '2026-12-03', time_range: '08:30 - 10:00', lesson: 'Y', type_name: 'ЛЗ', n: 1, teacher: 'Q', location: 'B' },
     ];
     ctx.trackedTeachers = [];
@@ -804,9 +808,9 @@ test('suggestions: no 8-card cap and subjects without future pairs stay visible'
     });
     ctx.cachedLabs = cachedLabs;
     ctx.cachedSubjectSettings = {};
-    ctx.cachedSchedule = [
-        { date: '2026-12-04', time_range: '08:30 - 10:00', lesson: 'OTHER', type_name: 'ЛЗ', n: 1 },
-    ];
+    ctx.cachedSchedule = subjects.map((_, i) => (
+        { date: '2026-11-25', time_range: '08:30 - 10:00', lesson: `S${i}`, type_name: 'ЛЗ', n: 1 }
+    ));
     ctx.trackedTeachers = [];
 
     await ctx.renderSuggestions(true, new Date(2026, 11, 2, 7, 0));
@@ -1932,12 +1936,13 @@ test('loadMoodleStats reloads on 423 Locked and restores offline cache on 401', 
     const ctx = load('moodle-pro.js', {
         fetch: async () => {
             if (fetchMode === '423') {
-                return { status: 423, json: async () => ({ error: 'Приложение заблокировано. Введите пароль.', locked: true }) };
+                return { ok: false, status: 423, json: async () => ({ error: 'Приложение заблокировано. Введите пароль.', locked: true }) };
             }
             if (fetchMode === '401') {
-                return { status: 401, json: async () => ({ error: 'Сессия устарела' }) };
+                return { ok: false, status: 401, json: async () => ({ error: 'Сессия устарела' }) };
             }
             return {
+                ok: true,
                 status: 200,
                 json: async () => ({ data: [{ id: 1, name: 'Физика', assignments: [] }], timestamp: 1700000000 }),
             };
@@ -2271,8 +2276,8 @@ test('sleep-mode spawns 7 hedgehogs gradually (20s then +5s), supports curl slee
     stepRafs(250);
     stepRafs(250);
     assert.notEqual(ffNode.style.transform, tr0);
-    const glowCanvasNode = stageNodes[0].children.find(c => c.className === 'hh-firefly-glow-canvas');
-    assert.ok(glowCanvasNode, 'stage should mount a single GPU glow canvas');
+    const glowCanvasNode = stageNodes.find(c => c.className === 'hh-firefly-glow-canvas');
+    assert.ok(glowCanvasNode, 'body should mount GPU glow canvas');
     assert.ok(canvasClearCount > 0);
     assert.equal(dayColNode.classList.contains('hh-firefly-lit'), false);
     assert.equal(scheduleCardNode.classList.contains('hh-firefly-lit'), false);
@@ -2303,7 +2308,7 @@ test('sleep-mode spawns 7 hedgehogs gradually (20s then +5s), supports curl slee
     assert.match(css, /\.hh-firefly-dust/);
     assert.match(css, /\.conga-dancing/);
     assert.match(js, /const FIREFLY_GLOW_RADIUS = 125/);
-    assert.match(js, /querySelectorAll\('\.schedule-item, \.widget-card, \.day-col'\)/);
+    assert.match(js, /'\.schedule-item, \.widget-card, \.day-col,/);
     assert.match(js, /async function handleBumpPair/);
     assert.match(js, /function hedgehogBallSVG/);
     assert.match(js, /dy > 55 && dy > Math\.abs\(dx\) \* 0\.4[\s\S]*Math\.random\(\) < 0\.1/);
@@ -2965,4 +2970,128 @@ test('empty pair slots have no snowdrifts and update banner formats 2-3 clean po
     assert.equal(flatSummary.split('\n').length, 3);
     assert.ok(flatSummary.includes('Добавлен экспорт'));
     assert.ok(!flatSummary.includes('Четвёртый'));
+});
+
+test('vertical friend/teacher snowdrift sits on the card and mini-calendar updates smoothly without flicker', () => {
+    const nyCss = fs.readFileSync(path.join(ROOT, 'static', 'css', 'new-year.css'), 'utf8');
+    assert.ok(nyCss.includes('[data-draggable-section].is-vertical #friendsControlsPanel::before'));
+    assert.ok(nyCss.includes('[data-draggable-section].is-vertical #teachersControlsPanel::before'));
+    assert.ok(nyCss.includes('.friend-vertical-card::before'));
+    assert.ok(nyCss.includes('.teacher-vertical-card::before'));
+
+    const animCss = fs.readFileSync(path.join(ROOT, 'static', 'css', 'animations.css'), 'utf8');
+    assert.ok(animCss.includes('@keyframes miniCalSlideNext'));
+    assert.ok(animCss.includes('0.58s'));
+
+    const bodyEl = { innerHTML: '', querySelector: () => null };
+    const titleEl = { textContent: '', offsetWidth: 100, classList: { remove() {}, add() {} } };
+    let writes = 0;
+    Object.defineProperty(bodyEl, 'innerHTML', {
+        get() { return this._html || ''; },
+        set(v) { this._html = v; writes += 1; },
+    });
+    const mCtx = load('mini-calendar.js', {
+        currentBaseDate: new Date(2026, 11, 21),
+        cachedSchedule: [],
+        taskDatesSet: new Set(),
+        taskCountsByDate: {},
+        taskSeverityByDate: {},
+        getLocalDateStr: (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`,
+        document: {
+            getElementById: (id) => (id === 'miniCalendarBody' ? bodyEl : (id === 'miniCalendarTitle' ? titleEl : null)),
+        },
+        renderCalendar() {},
+    });
+
+    mCtx.renderMiniCalendar();
+    assert.equal(writes, 1);
+    assert.ok(!bodyEl.innerHTML.includes('mini-cal-enter-'));
+
+    // Повторный идентичный вызов не переписывает DOM (без мерцания)
+    mCtx.renderMiniCalendar();
+    assert.equal(writes, 1);
+
+    // Переключение на следующий месяц даёт плавную направленную анимацию
+    mCtx.miniCalNextMonth();
+    assert.equal(writes, 2);
+    assert.ok(bodyEl.innerHTML.includes('mini-cal-enter-next'));
+});
+
+test('horizontal teaching load widget cannot stretch main column or wrap sidebar', () => {
+    const fixesCss = fs.readFileSync(path.join(ROOT, 'static', 'css', 'fixes.css'), 'utf8');
+    assert.ok(fixesCss.includes('.row:has(> .main-column)'));
+    assert.ok(fixesCss.includes('flex-wrap: nowrap;'));
+    assert.ok(fixesCss.includes('min-width: 0;'));
+    assert.ok(fixesCss.includes('#underCalendarWidgetsZone > .widget-card'));
+    assert.ok(fixesCss.includes('max-width: 100%;'));
+    const stateSrc = fs.readFileSync(path.join(ROOT, 'static', 'js', 'state.js'), 'utf8');
+    assert.ok(stateSrc.includes("return { w: '100%', h: _HORIZONTAL_PLACEHOLDER_H };"));
+    assert.ok(stateSrc.includes('_formatPlaceholderDim'));
+});
+
+test('updater polls again on startup until initial background check completes', async () => {
+    const timers = [];
+    const posts = [];
+    let statusCalls = 0;
+    const banner = { hidden: true, classList: { toggle(cls, force) { if (cls === 'd-none') banner.hidden = Boolean(force); } } };
+    const bannerTitle = { textContent: '' };
+    const bannerBody = { textContent: '' };
+    const bannerAction = { disabled: false, textContent: '' };
+    const domListeners = {};
+    const uWin = { addEventListener() {} };
+
+    load('updater.js', {
+        window: uWin,
+        document: {
+            querySelector: () => null,
+            getElementById: (id) => {
+                if (id === 'appUpdateBanner') return banner;
+                if (id === 'appUpdateBannerTitle') return bannerTitle;
+                if (id === 'appUpdateBannerBody') return bannerBody;
+                if (id === 'appUpdateBannerAction') return bannerAction;
+                return null;
+            },
+            addEventListener: (ev, fn) => { (domListeners[ev] = domListeners[ev] || []).push(fn); },
+        },
+        apiGet: async (url) => {
+            if (url === '/api/update/status') {
+                statusCalls += 1;
+                if (statusCalls === 1) {
+                    return { ok: true, configured: true, auto_check: true, state: 'idle', checked_at: 0, update_available: false, current_version: '4.3' };
+                }
+                return { ok: true, configured: true, auto_check: true, state: 'available', checked_at: 1700000001, update_available: true, latest_version: '4.3.1', current_version: '4.3', can_self_install: true, changelog: '- Фикс 1\n- Фикс 2' };
+            }
+            return {};
+        },
+        apiPost: async (url, body) => { posts.push({ url, body }); return {}; },
+        setInterval: () => 1,
+        clearInterval: () => {},
+        setTimeout: (fn, ms) => { timers.push({ fn, ms }); return timers.length; },
+        clearTimeout: () => {},
+    });
+
+    (domListeners.DOMContentLoaded || []).forEach(fn => fn());
+    assert.equal(timers.length, 1);
+    assert.equal(banner.hidden, true);
+
+    // First check at t=2.5s gets idle/checked_at=0 -> schedules follow-up retry!
+    await timers[0].fn();
+    assert.equal(banner.hidden, true);
+    assert.equal(timers.length, 2);
+    assert.equal(timers[1].ms, 2000);
+
+    // Second check gets available update -> shows banner and stops scheduling retries!
+    await timers[1].fn();
+    assert.equal(banner.hidden, false);
+    assert.equal(bannerTitle.textContent, 'Доступно обновление v4.3.1');
+    assert.ok(bannerBody.textContent.includes('Фикс 1'));
+    assert.equal(timers.length, 2);
+    assert.equal(posts.length, 0);
+});
+
+test('teacher mode keeps settingsToggleWidgetLabs hidden even when setProMode(false) runs', () => {
+    const moodleSrc = fs.readFileSync(path.join(ROOT, 'static', 'js', 'moodle-pro.js'), 'utf8');
+    assert.ok(moodleSrc.includes("(isActive || teacherMode) ? 'none' : ''"));
+    const fixesCss = fs.readFileSync(path.join(ROOT, 'static', 'css', 'fixes.css'), 'utf8');
+    assert.ok(fixesCss.includes('.role-teacher #label-settingsToggleWidgetLabs'));
 });

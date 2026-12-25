@@ -22,7 +22,7 @@ import winreg
 
 APP_NAME = "Ezh"
 APP_TITLE = "EZHednevnik"
-APP_VERSION_FALLBACK = "4.3.1"
+APP_VERSION_FALLBACK = "4.3.2"
 SHORTCUT_NAME = "EZHednevnik.lnk"
 UNINSTALL_KEY = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\Ezh"
 RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"

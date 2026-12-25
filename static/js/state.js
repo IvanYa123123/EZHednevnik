@@ -1484,14 +1484,18 @@ function _positionPlaceholder(zone, dragged, e) {
 
 function _calcPlaceholderSize(zone, dragged) {
     if (_isWideZone(zone)) {
-        const zoneW = zone.clientWidth || 0;
-        return { w: zoneW, h: _HORIZONTAL_PLACEHOLDER_H };
+        return { w: '100%', h: _HORIZONTAL_PLACEHOLDER_H };
     }
 
     if (_dragStartSize.w > 0 && _dragStartSize.h > 0) {
         return { w: _dragStartSize.w, h: _dragStartSize.h };
     }
     return { w: _VERTICAL_PLACEHOLDER_W, h: _VERTICAL_PLACEHOLDER_H };
+}
+
+function _formatPlaceholderDim(val) {
+    if (typeof val === 'string') return val;
+    return val ? val + 'px' : '';
 }
 
 function _showDropPlaceholder(targetCard, before) {
@@ -1501,13 +1505,15 @@ function _showDropPlaceholder(targetCard, before) {
     if (!zone) return;
 
     const { w, h } = _calcPlaceholderSize(zone, dragged);
+    const wCss = _formatPlaceholderDim(w);
+    const hCss = _formatPlaceholderDim(h);
 
     if (current
         && current.dataset.forId === targetCard.id
         && current.dataset.before === String(before)
         && current.parentElement === zone) {
-        if (w && current.style.width  !== w + 'px') current.style.width  = w + 'px';
-        if (h && current.style.height !== h + 'px') current.style.height = h + 'px';
+        if (wCss && current.style.width  !== wCss) current.style.width  = wCss;
+        if (hCss && current.style.height !== hCss) current.style.height = hCss;
         return;
     }
 
@@ -1517,8 +1523,8 @@ function _showDropPlaceholder(targetCard, before) {
     ph.className = 'widget-drop-placeholder';
     ph.dataset.forId = targetCard.id;
     ph.dataset.before = String(before);
-    if (w) ph.style.width  = w + 'px';
-    if (h) ph.style.height = h + 'px';
+    if (wCss) ph.style.width  = wCss;
+    if (hCss) ph.style.height = hCss;
     ph.style.flex = '0 0 auto';
 
     if (before) {
@@ -1543,12 +1549,14 @@ function _showDropPlaceholderAtEnd(zone, dragged) {
     _removeDropPlaceholder();
 
     const { w, h } = _calcPlaceholderSize(zone, dragged);
+    const wCss = _formatPlaceholderDim(w);
+    const hCss = _formatPlaceholderDim(h);
 
     const ph = document.createElement('div');
     ph.className = 'widget-drop-placeholder';
     ph.dataset.atEnd = '1';
-    if (w) ph.style.width  = w + 'px';
-    if (h) ph.style.height = h + 'px';
+    if (wCss) ph.style.width  = wCss;
+    if (hCss) ph.style.height = hCss;
     ph.style.flex = '0 0 auto';
 
     zone.appendChild(ph);

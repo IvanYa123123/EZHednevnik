@@ -1220,9 +1220,14 @@ def run_desktop(app, port, icon_path=None, storage_path=None,
 
     # В host-режиме проверяем наличие webview без загрузки pythonnet/CLR в память трея.
     if hide_on_close and use_child_ui:
-        import importlib.util
-        if importlib.util.find_spec("webview") is None:
-            return _fail("pywebview недоступен", "Переустановите приложение.")
+        if sys.modules.get("webview") is None:
+            import importlib.util
+            try:
+                spec = importlib.util.find_spec("webview")
+            except (ImportError, ValueError):
+                spec = None
+            if spec is None:
+                return _fail("pywebview недоступен", "Переустановите приложение.")
         webview = None
     else:
         _apply_webview2_slim_flags()

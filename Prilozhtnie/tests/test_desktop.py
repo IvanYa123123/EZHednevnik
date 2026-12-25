@@ -131,7 +131,7 @@ class DesktopTests(unittest.TestCase):
                                return_value=True), \
              mock.patch.object(desktop._TrayController, "stop"):
             ok = desktop.run_desktop(
-                object(), 5000, hide_on_close=True, single_instance=False)
+                object(), 5000, hide_on_close=True, single_instance=False, use_child_ui=False)
         self.assertTrue(ok)
         window_api = fake.window.kwargs["js_api"]
         self.assertTrue(window_api.exit_app())
@@ -146,7 +146,7 @@ class DesktopTests(unittest.TestCase):
                                return_value=True), \
              mock.patch.object(desktop._TrayController, "stop") as stop:
             ok = desktop.run_desktop(
-                object(), 5000, hide_on_close=True, single_instance=False)
+                object(), 5000, hide_on_close=True, single_instance=False, use_child_ui=False)
         self.assertTrue(ok)
         stop.assert_called_once()
         self.assertEqual(len(fake.window.events.closing.handlers), 1)
@@ -338,6 +338,7 @@ class ShellIntegrationTests(unittest.TestCase):
         with mock.patch.object(sys, "frozen", True, create=True), \
                 mock.patch.object(sys, "executable", exe), \
                 mock.patch.object(shell_integration, "_set_app_user_model_id"), \
+                mock.patch.object(shell_integration, "_known_folder", return_value=tmp), \
                 mock.patch.object(shell_integration, "_create_shortcut_com", return_value=False), \
                 mock.patch.object(shell_integration, "_run_powershell") as run, \
                 mock.patch.object(shell_integration, "_ask_yes_no",
@@ -418,6 +419,7 @@ class ShellIntegrationTests(unittest.TestCase):
         with mock.patch.object(sys, "frozen", True, create=True), \
                 mock.patch.object(sys, "executable", exe), \
                 mock.patch.object(shell_integration, "_set_app_user_model_id"), \
+                mock.patch.object(shell_integration, "_known_folder", return_value=tmp), \
                 mock.patch.object(shell_integration, "_create_shortcut_com", return_value=False), \
                 mock.patch.object(shell_integration, "_run_powershell", return_value=True), \
                 mock.patch.object(shell_integration, "_ask_yes_no",

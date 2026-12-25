@@ -620,9 +620,10 @@ function setProMode(isActive) {
 
     const proToggles = document.querySelectorAll('.pro-widget-toggle');
     const basicLabsLabel = document.getElementById('label-settingsToggleWidgetLabs');
+    const teacherMode = typeof isTeacherRole === 'function' && isTeacherRole();
 
-    proToggles.forEach(el => el.style.display = isActive ? '' : 'none');
-    if (basicLabsLabel) basicLabsLabel.style.display = isActive ? 'none' : '';
+    proToggles.forEach(el => el.style.display = (isActive && !teacherMode) ? '' : 'none');
+    if (basicLabsLabel) basicLabsLabel.style.display = (isActive || teacherMode) ? 'none' : '';
 
     if (typeof applyWidgetVisibility === 'function') applyWidgetVisibility();
     if (typeof renderCharts === 'function') renderCharts();

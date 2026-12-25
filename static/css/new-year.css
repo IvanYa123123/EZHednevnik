@@ -118,7 +118,9 @@ html[data-new-year="1"] .app-lock-card,
 html[data-new-year="1"] .schedule-item:not(.pair-row-spacer):not(.pair-add-slot),
 html[data-new-year="1"] #friendsControlsPanel,
 html[data-new-year="1"] #teachersControlsPanel,
-html[data-new-year="1"] #roomControlsPanel {
+html[data-new-year="1"] #roomControlsPanel,
+html[data-new-year="1"] .friend-vertical-card,
+html[data-new-year="1"] .teacher-vertical-card {
     position: relative;
 }
 
@@ -128,9 +130,11 @@ html[data-new-year="1"] .day-col::before,
 html[data-new-year="1"] .widget-card::before,
 html[data-new-year="1"] .modal-content::before,
 html[data-new-year="1"] .app-lock-card::before,
-html[data-new-year="1"] #friendsControlsPanel::before,
-html[data-new-year="1"] #teachersControlsPanel::before,
-html[data-new-year="1"] #roomControlsPanel::before {
+html[data-new-year="1"] [data-draggable-section]:not(.is-vertical) #friendsControlsPanel::before,
+html[data-new-year="1"] [data-draggable-section]:not(.is-vertical) #teachersControlsPanel::before,
+html[data-new-year="1"] [data-draggable-section]:not(.is-vertical) #roomControlsPanel::before,
+html[data-new-year="1"] .friend-vertical-card::before,
+html[data-new-year="1"] .teacher-vertical-card::before {
     content: '';
     position: absolute;
     left: -1px;
@@ -143,6 +147,21 @@ html[data-new-year="1"] #roomControlsPanel::before {
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 240 16' preserveAspectRatio='none'%3E%3Cpath d='M0,11 C10,11 18,10 34,10 C54,10 68,14 90,14 C112,14 124,10 144,10 C164,10 176,13 196,13 C214,13 226,11 240,11 L240,13 C226,13 214,15.2 196,15.2 C176,15.2 164,12.2 144,12.2 C124,12.2 112,16 90,16 C68,16 54,12.2 34,12.2 C18,12.2 10,13 0,13 Z' fill='%2393c5fd' fill-opacity='0.28'/%3E%3Cpath d='M0,7 C20,7 28,2 48,2 C68,2 76,7 96,7 C116,7 128,1 152,1 C176,1 186,6 206,6 C222,6 228,7 240,7 L240,11 C226,11 214,13 196,13 C176,13 164,10 144,10 C124,10 112,14 90,14 C68,14 54,10 34,10 C18,10 10,11 0,11 Z' fill='%23dbeafe'/%3E%3Cpath d='M0,6 C20,6 28,1.5 48,1.5 C68,1.5 76,6 96,6 C116,6 128,0.8 152,0.8 C176,0.8 186,5 206,5 C222,5 228,6 240,6 L240,8.5 C224,8.5 212,10 194,10 C174,10 162,7.5 142,7.5 C122,7.5 110,10.5 88,10.5 C66,10.5 52,7.5 32,7.5 C16,7.5 10,8.5 0,8.5 Z' fill='%23ffffff'/%3E%3C/svg%3E");
     background-repeat: repeat-x;
     background-size: 240px 11px;
+}
+
+/* В вертикальном режиме полоска с ручкой ⋮⋮ прозрачна — снег лежит на самой карточке друга/преподавателя */
+html[data-new-year="1"] [data-draggable-section].is-vertical #friendsControlsPanel::before,
+html[data-new-year="1"] [data-draggable-section].is-vertical #teachersControlsPanel::before,
+html[data-new-year="1"] [data-draggable-section].is-vertical #roomControlsPanel::before {
+    content: none !important;
+    background-image: none !important;
+}
+
+html[data-new-year="1"] .friend-vertical-card::before,
+html[data-new-year="1"] .teacher-vertical-card::before {
+    top: -6px;
+    height: 11px;
+    z-index: 6;
 }
 
 /* Шапка — чуть пышнее сугроб */

@@ -290,14 +290,16 @@ body.widget-dragging #rightWidgetsZone:empty {
 #underCalendarWidgetsZone > [data-draggable-section] {
     flex: 0 0 auto;
     width: 100%;
-    max-width: none;
+    max-width: 100%;
     min-width: 0;
+    box-sizing: border-box;
 }
 
 #mainColumnSections > #widgetMiniCalCard.is-horizontal {
     flex: 0 0 auto;
     width: 100%;
-    max-width: none;
+    max-width: 100%;
+    min-width: 0;
 }
 
 /* ============================================================
@@ -312,6 +314,7 @@ body.widget-dragging #rightWidgetsZone:empty {
     pointer-events: none;
     box-sizing: border-box;
     flex: 0 0 auto;
+    max-width: 100%;
     min-height: 40px;
     min-width: 40px;
     z-index: 1;
@@ -2091,15 +2094,20 @@ body.widget-dragging #teachersSection:not(.is-vertical) #teachersCalendarsContai
 }
 
 .main-column {
-    margin-top: 15px !important; 
+    margin-top: 15px !important;
+    min-width: 0;
 }
 
 /* На широких экранах отдаём календарю больше места: колонки дней шире,
    карточки пар реже переносятся, за счёт этого меньше высота. */
 @media (min-width: 1400px) {
+    .row:has(> .main-column) {
+        flex-wrap: nowrap;
+    }
     .row > .main-column {
         flex: 1 1 0%;
         width: auto;
+        min-width: 0;
         max-width: none;
     }
     .row > .sidebar-column {
@@ -2950,6 +2958,7 @@ body.widget-dragging #teachersSection:not(.is-vertical) #teachersCalendarsContai
 .role-teacher #widgetSuggestionsCard,
 .role-teacher #widgetPacingCard,
 .role-teacher #widgetLabsCard,
+.role-teacher #label-settingsToggleWidgetLabs,
 .role-teacher .pro-widget,
 .role-teacher #app-mode-badge,
 .role-teacher #proWidgetSettingsGroup,
@@ -3160,12 +3169,17 @@ body.role-student .teacher-setting-row { display: none !important; }
   align-items: center;
   justify-content: space-between;
   gap: 8px 18px;
+  min-width: 0;
+  max-width: 100%;
 }
 .widget-card.is-horizontal .teaching-load-grid {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
   justify-content: flex-start;
-  gap: 20px;
+  gap: 8px 20px;
+  min-width: 0;
+  max-width: 100%;
   padding: 0 0 6px;
   text-align: left;
 }

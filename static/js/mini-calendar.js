@@ -8,6 +8,10 @@ const MINI_CAL_MONTHS = [
     'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'
 ];
 
+let _miniCalLastHtml = null;
+let _miniCalLastMonthKey = null;
+let _miniCalPendingDir = null;
+
 function renderMiniCalendar() {
     const container = document.getElementById('miniCalendarBody');
     if (!container) return;
@@ -16,9 +20,19 @@ function renderMiniCalendar() {
     const base = new Date(currentBaseDate);
     const year  = base.getFullYear();
     const month = base.getMonth();
+    const monthKey = `${year}-${String(month + 1).padStart(2, '0')}`;
 
     const titleEl = document.getElementById('miniCalendarTitle');
-    if (titleEl) titleEl.textContent = `${MINI_CAL_MONTHS[month]} ${year}`;
+    const titleText = `${MINI_CAL_MONTHS[month]} ${year}`;
+    const monthChanged = _miniCalLastMonthKey !== null && _miniCalLastMonthKey !== monthKey;
+    if (titleEl && titleEl.textContent !== titleText) {
+        titleEl.textContent = titleText;
+        if (monthChanged && titleEl.classList) {
+            titleEl.classList.remove('mini-cal-title-fade');
+            void titleEl.offsetWidth;
+            titleEl.classList.add('mini-cal-title-fade');
+        }
+    }
 
     const datesWithTasks = (typeof taskDatesSet !== 'undefined') ? taskDatesSet : new Set();
     const taskCounts = (typeof taskCountsByDate !== 'undefined' && taskCountsByDate) ? taskCountsByDate : {};
@@ -58,13 +72,13 @@ function renderMiniCalendar() {
     const currentWeekEnd = new Date(currentWeekStart);
     currentWeekEnd.setDate(currentWeekEnd.getDate() + 6);
 
-    let html = '<div class="mini-cal-grid">';
+    let innerHtml = '';
     MINI_CAL_WEEKDAYS.forEach(w => {
-        html += `<div class="mini-cal-weekday">${w}</div>`;
+        innerHtml += `<div class="mini-cal-weekday">${w}</div>`;
     });
 
     for (let i = 0; i < firstDow; i++) {
-        html += '<div class="mini-cal-day mini-cal-empty"></div>';
+        innerHtml += '<div class="mini-cal-day mini-cal-empty"></div>';
     }
 
     for (let d = 1; d <= daysInMonth; d++) {
@@ -97,14 +111,36 @@ function renderMiniCalendar() {
             dots += `<span class="mini-cal-dot mini-cal-dot-task ${noteTone}" title="Заметки: ${noteN}"></span>`;
         }
 
-        html += `<div class="${classes.join(' ')}" onclick="miniCalPickDate('${dateStr}')" title="${dateStr}">
+        innerHtml += `<div class="${classes.join(' ')}" onclick="miniCalPickDate('${dateStr}')" title="${dateStr}">
             <span class="mini-cal-num">${d}</span>
             <span class="mini-cal-dots">${dots}</span>
         </div>`;
     }
 
-    html += '</div>';
-    container.innerHTML = html;
+    const contentSig = `${monthKey}|${innerHtml}`;
+    const pendingDir = _miniCalPendingDir;
+    _miniCalPendingDir = null;
+
+    if (contentSig === _miniCalLastHtml) {
+        return;
+    }
+
+    const isFirstRender = _miniCalLastHtml === null;
+    const tetrisActive = container.querySelector && container.querySelector('.hh-tetris-active');
+    let animClass = '';
+    if (!isFirstRender && !tetrisActive) {
+        if (pendingDir === 'next' || (monthChanged && _miniCalLastMonthKey && monthKey > _miniCalLastMonthKey)) {
+            animClass = ' mini-cal-enter-next';
+        } else if (pendingDir === 'prev' || (monthChanged && _miniCalLastMonthKey && monthKey < _miniCalLastMonthKey)) {
+            animClass = ' mini-cal-enter-prev';
+        } else {
+            animClass = ' mini-cal-enter-fade';
+        }
+    }
+
+    _miniCalLastHtml = contentSig;
+    _miniCalLastMonthKey = monthKey;
+    container.innerHTML = `<div class="mini-cal-grid${animClass}">${innerHtml}</div>`;
 }
 
 // Кнопки мини-календаря листают основную сетку на месяц, а не на
@@ -129,6 +165,7 @@ function _miniCalShiftMonth(delta) {
     const expandedIdx = (typeof _expandedDayIndex === 'function') ? _expandedDayIndex() : null;
     const target = _miniCalTargetBase(currentBaseDate, delta);
     currentBaseDate = target;
+    _miniCalPendingDir = delta > 0 ? 'next' : 'prev';
     if (typeof _restoreExpandedDay === 'function') _restoreExpandedDay(expandedIdx);
     if (typeof _verticalDayOffset !== 'undefined') _verticalDayOffset = null;
     renderCalendar();
