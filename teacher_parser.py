@@ -275,6 +275,8 @@ def _pair_number(h: int, m: int) -> int:
     return _TIME_TO_PAIR.get((h, m), 0)
 
 _TYPE_PATTERNS = [
+    (re.compile(r'\bконсультаци[а-я]*(?:\s+перед\s+экзаменом)?\b', re.I), 'Консультация'),
+    (re.compile(r'\b(?:диф(?:ференц\w*\.?)?\s+зач[её]т[а-я]*|зач[её]т[а-я]*\s+дифференц\w*\.?)\b', re.I), 'Диф. зачёт'),
     (re.compile(r'\bлекци[а-я]*\b|\bлек\b', re.I), 'Лекция'),
     (re.compile(r'\bпз\b|\bпрактич[а-я]*\b|\bпрактик[а-я]*\b', re.I), 'ПЗ'),
     (re.compile(r'\bлз\b|\bлаборатор[а-я]*\b|\bлаб\b', re.I), 'ЛЗ'),
@@ -350,12 +352,23 @@ def _parse_summary(summary: str, description: str):
                     type_name = canonical
                     break
 
-    # 3) Тип в начале: "Лекция. Математика"
+    # 3) Тип в начале: "Лекция. Математика", "Консультация перед экзаменом: ...", "Зачет дифференцированный: ..."
     if not type_name:
-        m = re.match(r'^(Лекция|ПЗ|ЛЗ|Семинар|Зачёт|Экзамен)\.?\s*[:\-—]?\s*(.+)$',
-                     summary, re.I)
+        m = re.match(
+            r'^(Консультация(?:\s+перед\s+экзаменом)?|Зач[её]т\s+дифференцированный|Диф\.?\s*зач[её]т|Лекция|ПЗ|ЛЗ|Семинар|Зач[её]т|Экзамен)\.?\s*[:\-—]?\s*(.+)$',
+            summary,
+            re.I,
+        )
         if m:
-            type_name = m.group(1).strip()
+            raw_t = m.group(1).strip().lower()
+            if raw_t.startswith('консультац'):
+                type_name = 'Консультация'
+            elif 'диф' in raw_t:
+                type_name = 'Диф. зачёт'
+            elif raw_t.startswith('зач'):
+                type_name = 'Зачёт'
+            else:
+                type_name = m.group(1).strip()
             lesson = m.group(2).strip()
 
     # 4) Угадываем по паттернам

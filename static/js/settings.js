@@ -4,11 +4,58 @@
 //   • Блок «Моя группа» с кнопкой «Изменить» (открывает #groupSetupModal).
 //   • updateSettingsGroupValue() обновляет текст в этом блоке.
 
+const SPECIAL_THEME_BASES = ['forest', 'lemon', 'ocean', 'hedgehog', 'southpark', 'anime', 'lavender', 'autumn'];
+
+function isDarkThemeId(id) {
+    if (!id) return false;
+    return ['dark', 'oled', 'oled-warm', 'oled-matrix', 'oled-rose'].includes(id)
+        || (typeof id === 'string' && id.endsWith('-dark'));
+}
+
+let specialThemesDarkMode = (() => {
+    try {
+        const cur = localStorage.getItem('theme') || '';
+        if (SPECIAL_THEME_BASES.some(b => cur === `${b}-dark`)) return true;
+        return localStorage.getItem('specialThemesDarkMode') === '1';
+    } catch (e) {
+        return false;
+    }
+})();
+
 const THEME_NAMES = {
-    light: 'Светлая', dark: 'Тёмная', forest: 'Лесная', sunset: 'Закат', ocean: 'Океан',
-    hedgehog: 'Ежики', southpark: 'Южный парк', anime: 'Аниме',
-    oled: 'OLED Deep', 'oled-warm': 'OLED Warm', custom: 'Своя тема'
+    light: 'Светлая', dark: 'Тёмная', forest: 'Лесная', lemon: 'Лимон', ocean: 'Океан',
+    hedgehog: 'Ежики', southpark: 'Южный', anime: 'Сакура', lavender: 'Лаванда', autumn: 'Осень',
+    'forest-dark': 'Лесная (тёмная)', 'lemon-dark': 'Лимон (тёмная)', 'ocean-dark': 'Океан (тёмная)',
+    'hedgehog-dark': 'Ежики (тёмная)', 'southpark-dark': 'Южный (тёмная)', 'anime-dark': 'Сакура (тёмная)',
+    'lavender-dark': 'Лаванда (тёмная)', 'autumn-dark': 'Осень (тёмная)',
+    oled: 'OLED Deep', 'oled-warm': 'OLED Warm', 'oled-matrix': 'OLED Emerald', 'oled-rose': 'OLED Rose', custom: 'Своя тема'
 };
+
+function syncSpecialThemesModeUI() {
+    const btn = document.getElementById('specialThemesModeBtn');
+    const lightGrid = document.getElementById('specialThemesLightGrid');
+    const darkGrid = document.getElementById('specialThemesDarkGrid');
+    if (btn) {
+        btn.classList.toggle('is-dark', specialThemesDarkMode);
+        btn.title = specialThemesDarkMode
+            ? 'Тёмные особые темы — нажмите для светлых'
+            : 'Светлые особые темы — нажмите для тёмных';
+    }
+    if (lightGrid) lightGrid.style.display = specialThemesDarkMode ? 'none' : '';
+    if (darkGrid) darkGrid.style.display = specialThemesDarkMode ? '' : 'none';
+}
+
+function toggleSpecialThemesMode() {
+    specialThemesDarkMode = !specialThemesDarkMode;
+    try { localStorage.setItem('specialThemesDarkMode', specialThemesDarkMode ? '1' : '0'); } catch (e) {}
+    syncSpecialThemesModeUI();
+    if (typeof theme === 'string') {
+        const base = theme.endsWith('-dark') ? theme.slice(0, -5) : theme;
+        if (SPECIAL_THEME_BASES.includes(base)) {
+            setThemeFromSettings(specialThemesDarkMode ? `${base}-dark` : base);
+        }
+    }
+}
 
 function applyDesktopUi() {
     const notifLabel = document.getElementById('settingsNotifEnabledLabel');
@@ -150,6 +197,12 @@ function setThemeFromSettings(id) {
 
     applyTheme();
     updateCurrentThemeLabel();
+    if (typeof theme === 'string' && SPECIAL_THEME_BASES.some(b => theme === `${b}-dark`)) {
+        specialThemesDarkMode = true;
+    } else if (typeof theme === 'string' && SPECIAL_THEME_BASES.includes(theme)) {
+        specialThemesDarkMode = false;
+    }
+    syncSpecialThemesModeUI();
 
     if (typeof updateCustomThemePanelVisibility === 'function') updateCustomThemePanelVisibility();
 
@@ -180,6 +233,12 @@ function loadPresetFromSettings(index) {
     }
     if (typeof loadPreset === 'function') loadPreset(index);
     updateCurrentThemeLabel();
+    if (typeof theme === 'string' && SPECIAL_THEME_BASES.some(b => theme === `${b}-dark`)) {
+        specialThemesDarkMode = true;
+    } else if (typeof theme === 'string' && SPECIAL_THEME_BASES.includes(theme)) {
+        specialThemesDarkMode = false;
+    }
+    syncSpecialThemesModeUI();
 }
 
 function updateSettingsGroupValue() {
@@ -345,6 +404,12 @@ function openSettingsModal(initialTabId) {
 
     renderQuickPresets();
     updateCurrentThemeLabel();
+    if (typeof theme === 'string' && SPECIAL_THEME_BASES.some(b => theme === `${b}-dark`)) {
+        specialThemesDarkMode = true;
+    } else if (typeof theme === 'string' && SPECIAL_THEME_BASES.includes(theme)) {
+        specialThemesDarkMode = false;
+    }
+    syncSpecialThemesModeUI();
     if (typeof loadAppLockSettingsUI === 'function') loadAppLockSettingsUI();
     if (typeof syncDevTabVisibility === 'function') syncDevTabVisibility();
     if (typeof isDevModeEnabled === 'function' && isDevModeEnabled() && typeof renderDevLogsPanel === 'function') {
@@ -842,7 +907,7 @@ function applyTheme() {
         if (typeof clearCustomThemeInline === 'function') clearCustomThemeInline();
     }
     document.documentElement.setAttribute('data-theme', theme);
-    document.documentElement.setAttribute('data-bs-theme', ['dark', 'oled', 'oled-warm'].includes(theme) ? 'dark' : 'light');
+    document.documentElement.setAttribute('data-bs-theme', isDarkThemeId(theme) ? 'dark' : 'light');
     // Переменные темы могли измениться — кэш getThemeColor устарел.
     if (typeof resetThemeColorCache === 'function') resetThemeColorCache();
     if (theme === 'custom') {

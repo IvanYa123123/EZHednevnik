@@ -912,6 +912,16 @@ body.widget-dragging .mini-cal-events {
     --chart-lab-left: #1f3a44;
 }
 
+[data-theme="oled-matrix"] {
+    --chart-lab-done: #34d399;
+    --chart-lab-left: #1a4735;
+}
+
+[data-theme="oled-rose"] {
+    --chart-lab-done: #fb7185;
+    --chart-lab-left: #451a2b;
+}
+
 /* ============================================================
    16. ДРОПДАУН НЕДЕЛЬ
    ============================================================ */
@@ -957,7 +967,10 @@ body.widget-dragging .mini-cal-events {
 
 .settings-group {
     padding: 14px 22px;
-    border-bottom: 1px solid var(--border-soft);
+    border-bottom: 1px solid var(--border-color);
+}
+#tab-system .settings-group {
+    border-bottom-width: 2px;
 }
 .settings-group:last-child {
     border-bottom: none;
@@ -1589,6 +1602,39 @@ body.widget-dragging #teachersSection:not(.is-vertical) #teachersCalendarsContai
     font-weight: 700;
     margin-bottom: 6px;
     padding-left: 2px;
+}
+
+.theme-category-title-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 6px;
+}
+.theme-category-title-row .theme-category-title {
+    margin-bottom: 0;
+}
+
+.special-theme-mode-btn {
+    width: 16px;
+    height: 16px;
+    min-width: 16px;
+    min-height: 16px;
+    padding: 0;
+    border-radius: 50%;
+    border: 2px solid #94a3b8;
+    background: #ffffff;
+    cursor: pointer;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.22);
+    transition: background-color 0.2s ease, border-color 0.2s ease, transform 0.16s ease, box-shadow 0.2s ease;
+}
+.special-theme-mode-btn:hover {
+    transform: scale(1.16);
+    border-color: var(--accent);
+}
+.special-theme-mode-btn.is-dark {
+    background: #0b0f17;
+    border-color: #cbd5e1;
+    box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.15), 0 1px 4px rgba(0, 0, 0, 0.5);
 }
 
 .theme-grid {

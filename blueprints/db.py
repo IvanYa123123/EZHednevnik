@@ -554,13 +554,12 @@ def _migrate_ps_lz_swap():
 
 
 def _normalize_schedule_cache_types(force=False):
-    """Приводит type_name в кэшах расписаний к текущему planner.type_map (1=ЛЗ, 2=ПЗ).
+    """Приводит type_name в кэшах расписаний к текущему planner.type_map.
 
-    Лечит рассинхрон после старой миграции ps_lz_swap_v1, когда кэш мог остаться
-    с перевёрнутым type_name относительно числового кода type (из-за чего
-    виджеты «Предложения» и «Лабораторные» не находили пары предмета).
+    Лечит рассинхрон после старой миграции ps_lz_swap_v1 и обновляет
+    коды 3=Зачёт, 4=Диф. зачёт, 5=Консультация, 6=Экзамен в существующих кэшах.
     """
-    marker_key = 'schedule_types_norm_v1'
+    marker_key = 'schedule_types_norm_v2'
     schedules_dir = runtime.SCHEDULES_DIR
     if not schedules_dir or not os.path.isdir(schedules_dir):
         return 0
@@ -574,7 +573,14 @@ def _normalize_schedule_cache_types(force=False):
                 conn.close()
         except sqlite3.Error:
             pass
-    expected = {1: 'ЛЗ', 2: 'ПЗ'}
+    expected = {
+        1: 'ЛЗ',
+        2: 'ПЗ',
+        3: 'Зачёт',
+        4: 'Диф. зачёт',
+        5: 'Консультация',
+        6: 'Экзамен',
+    }
     fixed_files = 0
     try:
         filenames = [f for f in os.listdir(schedules_dir) if f.endswith('.json')]
@@ -600,7 +606,11 @@ def _normalize_schedule_cache_types(force=False):
                 continue
             want = expected[code]
             tn = item.get('type_name')
-            if tn in ('ЛЗ', 'ПЗ') and tn != want:
+            if code in (1, 2):
+                if tn in ('ЛЗ', 'ПЗ') and tn != want:
+                    item['type_name'] = want
+                    changed = True
+            elif tn != want:
                 item['type_name'] = want
                 changed = True
 

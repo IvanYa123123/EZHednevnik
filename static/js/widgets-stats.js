@@ -19,11 +19,33 @@ function _isPairInPast(item, todayStr) {
     return nowMins >= endMins;
 }
 
+const _NON_PAIR_TYPES = new Set([
+    'занятие',
+    'экзамен/зачет',
+    'экзамен/зачёт',
+    'экзамен',
+    'зачет',
+    'зачёт',
+    'диф. зачет',
+    'диф. зачёт',
+    'консультация',
+]);
+
+function _isCountablePair(item) {
+    if (!item) return false;
+    if (item.type !== undefined && item.type !== null && item.type !== '') {
+        const code = Number(item.type);
+        if (code === 3 || code === 4 || code === 5 || code === 6) return false;
+    }
+    const t = String(item.type_name || '').trim().toLowerCase();
+    return !_NON_PAIR_TYPES.has(t);
+}
+
 function showStats() {
     const groupEl = document.getElementById("groupSelect");
     const group = (groupEl?.value || '').trim();
     const teacher = typeof isTeacherRole === 'function' && isTeacherRole();
-    const semesterSchedule = cachedSchedule.filter(item => isInCurrentSemester(item.date));
+    const semesterSchedule = cachedSchedule.filter(item => isInCurrentSemester(item.date) && _isCountablePair(item));
     if ((!group && !teacher) || semesterSchedule.length === 0) {
         return alert("Сначала загрузите расписание!");
     }
@@ -112,7 +134,7 @@ function _renderGlobalStatsDetails() {
     const todayStr = getLocalDateStr(new Date());
     const stats = {};
 
-    cachedSchedule.filter(item => isInCurrentSemester(item.date)).forEach(item => {
+    cachedSchedule.filter(item => isInCurrentSemester(item.date) && _isCountablePair(item)).forEach(item => {
         const key = item.type_name ? `${item.lesson} (${item.type_name})` : item.lesson;
         if (!stats[key]) stats[key] = { past: 0, total: 0, lesson: item.lesson };
         stats[key].total++;

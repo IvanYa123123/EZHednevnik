@@ -397,7 +397,8 @@
 
     function isDarkOrNightMode() {
         const theme = (document.documentElement.getAttribute('data-theme') || '').toLowerCase();
-        return theme === 'dark' || theme === 'oled' || theme === 'oled-warm';
+        return theme === 'dark' || theme === 'oled' || theme === 'oled-warm' || theme === 'oled-matrix' || theme === 'oled-rose'
+            || (typeof theme === 'string' && theme.endsWith('-dark'));
     }
 
     function attachFirefly(h) {

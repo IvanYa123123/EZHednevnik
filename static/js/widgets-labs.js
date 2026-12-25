@@ -146,15 +146,10 @@ function renderLabPacing() {
     const modeToggle = document.getElementById('pacingModeToggle');
     if (modeToggle) modeToggle.checked = labPacingMode === 'total';
 
-    if (!cachedLabs || Object.keys(cachedLabs).length === 0) {
-        container.innerHTML = '<div class="text-center text-muted small mt-2">Нет данных</div>';
-        return;
-    }
-
     let todayStr = getLocalDateStr(new Date());
     let scheduleStats = {};
-    cachedSchedule.forEach(item => {
-        if (item.type_name === 'ЛЗ' || item.type_name === 'ПЗ') {
+    (cachedSchedule || []).forEach(item => {
+        if (item && (item.type_name === 'ЛЗ' || item.type_name === 'ПЗ')) {
             let subjKey = `${item.lesson} (${item.type_name})`;
             if (!scheduleStats[subjKey]) scheduleStats[subjKey] = { passed: 0, total: 0 };
             scheduleStats[subjKey].total++;
@@ -162,31 +157,34 @@ function renderLabPacing() {
         }
     });
 
-    let validSubjects = new Set(Object.keys(scheduleStats));
-    let html = '';
-    let hasData = false;
+    const subjects = Object.keys(scheduleStats).sort((a, b) =>
+        getDisplaySubjectKey(a).localeCompare(getDisplaySubjectKey(b), 'ru')
+    );
 
-    for (let subj in cachedLabs) {
-        if (!validSubjects.has(subj)) continue;
-        let data = cachedLabs[subj];
-        if (data.total === 0) continue;
-        hasData = true;
+    if (subjects.length === 0) {
+        container.innerHTML = '<div class="text-center text-muted small mt-2">Нет данных</div>';
+        return;
+    }
+
+    let html = '';
+    subjects.forEach(subj => {
+        const rawData = (cachedLabs && cachedLabs[subj]) ? cachedLabs[subj] : null;
+        const totalLabs = rawData ? Math.max(0, Number(rawData.total) || 0) : 0;
+        const actualCount = rawData ? Math.max(0, Number(rawData.completed) || 0) : 0;
 
         let stats = scheduleStats[subj];
-
         let expectedCount = 0;
-        if (stats.total > 0) {
+        if (totalLabs > 0 && stats.total > 0) {
             if (stats.passed >= stats.total) {
-                expectedCount = data.total;
+                expectedCount = totalLabs;
             } else {
-                expectedCount = Math.floor(data.total * stats.passed / stats.total);
+                expectedCount = Math.floor(totalLabs * stats.passed / stats.total);
             }
         }
-        if (expectedCount > data.total) expectedCount = data.total;
+        if (expectedCount > totalLabs) expectedCount = totalLabs;
         if (expectedCount < 0) expectedCount = 0;
 
-        const actualCount = data.completed;
-        const planCount = labPacingMode === 'total' ? data.total : expectedCount;
+        const planCount = labPacingMode === 'total' ? totalLabs : expectedCount;
 
         let level = 'is-empty';
         if (planCount > 0) {
@@ -208,9 +206,7 @@ function renderLabPacing() {
                 </span>
             </div>
         `;
-    }
+    });
 
-    container.innerHTML = hasData
-        ? html
-        : '<div class="text-center text-muted small mt-2">Нет данных</div>';
+    container.innerHTML = html;
 }

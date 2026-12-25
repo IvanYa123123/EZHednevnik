@@ -919,6 +919,9 @@ async function loadMoodleStats(force = false, isBackground = false, _retriedRene
         if (typeof syncMoodleCourseLinksToSchedule === 'function') {
             syncMoodleCourseLinksToSchedule();
         }
+        if (!resp.stale && Array.isArray(moodleStats) && moodleStats.length > 0 && typeof syncMoodleToWidgets === 'function') {
+            syncMoodleToWidgets(true);
+        }
 
         const ageSpan = document.getElementById('moodleDataAge');
         if (ageSpan) {
@@ -1084,7 +1087,6 @@ function renderMoodleStats() {
             </div>
             <div class="d-flex gap-2 flex-wrap">
                 <button class="btn btn-sm btn-outline-warning fw-bold moodle-site-dependent" onclick="syncMoodleDeadlinesToCalendar()">📅 Дедлайны в календарь</button>
-                <button class="btn btn-sm btn-success fw-bold moodle-site-dependent" onclick="syncMoodleToWidgets()">📥 Синхронизировать с виджетами</button>
             </div>
         </div>
         <div class="moodle-segments">
@@ -1386,36 +1388,38 @@ async function syncMoodleDeadlinesToCalendar() {
     }
 }
 
-async function syncMoodleToWidgets() {
+async function syncMoodleToWidgets(silent = false) {
     if (_syncingMoodleToWidgets) return;
     _syncingMoodleToWidgets = true;
     try {
-    const siteOk = await checkScheduleSite(true);
-    if (siteOk === false) {
-        alert('Сайт расписания СевГУ сейчас недоступен. Синхронизация невозможна.');
-        return;
-    }
-    if (siteOk === null) {
-        alert('Не удалось проверить доступность сайта СевГУ. Проверьте соединение и попробуйте ещё раз.');
-        return;
+    if (!silent) {
+        const siteOk = await checkScheduleSite(true);
+        if (siteOk === false) {
+            alert('Сайт расписания СевГУ сейчас недоступен. Синхронизация невозможна.');
+            return;
+        }
+        if (siteOk === null) {
+            alert('Не удалось проверить доступность сайта СевГУ. Проверьте соединение и попробуйте ещё раз.');
+            return;
+        }
     }
     if (!moodleStats || moodleStats.length === 0) {
-        alert('Нет данных Moodle. Сначала загрузите или обновите статистику.');
+        if (!silent) alert('Нет данных Moodle. Сначала загрузите или обновите статистику.');
         return;
     }
     if (!cachedSchedule || cachedSchedule.length === 0) {
-        alert("Сначала загрузите расписание, чтобы мы знали, к каким предметам привязывать лабы.");
+        if (!silent) alert("Сначала загрузите расписание, чтобы мы знали, к каким предметам привязывать лабы.");
         return;
     }
 
     const groupEl = document.getElementById('groupSelect');
     const group = (groupEl?.value || '').trim();
     if (!group) {
-        alert('Сначала выберите группу.');
+        if (!silent) alert('Сначала выберите группу.');
         return;
     }
 
-    if (!confirm("Синхронизировать работы из Moodle с виджетами «Лабораторные»?\n\n"
+    if (!silent && !confirm("Синхронизировать работы из Moodle с виджетами «Лабораторные»?\n\n"
         + "Отметки лаб будут приведены в соответствие с Moodle: сданные — отмечены, "
         + "несданные — сняты. Предметы, убранные в прошлый семестр, не участвуют.")) return;
 
@@ -1444,7 +1448,7 @@ async function syncMoodleToWidgets() {
     }
 
     if (subjectLabs.size === 0) {
-        alert("Не удалось найти совпадений.");
+        if (!silent) alert("Не удалось найти совпадений.");
         return;
     }
 
@@ -1483,8 +1487,10 @@ async function syncMoodleToWidgets() {
         await updateLabsCache();
         renderCharts();
         if (typeof renderSuggestions === 'function') renderSuggestions(true);
-        renderMoodleStats();
-        renderProWidgets();
+        if (!silent) {
+            renderMoodleStats();
+            renderProWidgets();
+        }
 
         // Если открыта модалка «Темп сдачи лаб» — сразу обновляем её,
         // чтобы зачёркивание сданных лаб появилось без переоткрытия.
@@ -1494,10 +1500,20 @@ async function syncMoodleToWidgets() {
             await _reloadLabItems();
         }
 
-        alert(`Синхронизировано предметов: ${payload.length}. Обновлено отметок лаб: ${updatedMarks}.`);
+        if (silent) {
+            if (updatedMarks > 0 && typeof showUpdateNotification === 'function') {
+                showUpdateNotification(`📥 Виджеты синхронизированы (обновлено отметок: ${updatedMarks})`);
+            }
+        } else {
+            alert(`Синхронизировано предметов: ${payload.length}. Обновлено отметок лаб: ${updatedMarks}.`);
+        }
     } catch (e) {
         console.error(e);
-        alert("Ошибка при сохранении данных.");
+        if (!silent) {
+            alert("Ошибка при сохранении данных.");
+        } else {
+            console.warn('[moodle] auto-sync to widgets failed', e);
+        }
     }
     } finally {
         _syncingMoodleToWidgets = false;
@@ -2161,6 +2177,9 @@ async function refreshMoodleCourse(courseId, btn, _retriedRenew = false) {
         renderProWidgets();
         if (typeof syncMoodleCourseLinksToSchedule === 'function') {
             syncMoodleCourseLinksToSchedule();
+        }
+        if (typeof syncMoodleToWidgets === 'function') {
+            syncMoodleToWidgets(true);
         }
         const ageSpan = document.getElementById('moodleDataAge');
         if (ageSpan && typeof formatAge === 'function') {

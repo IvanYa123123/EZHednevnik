@@ -141,48 +141,57 @@
     --font-display: 'Inter', sans-serif;
 }
 
-[data-theme="sunset"] {
-    --bg-body:         #fff7ed;
-    --bg-surface:      #ffffff;
-    --bg-surface-alt:  #ffedd5;
-    --bg-surface-soft: #fff7ed;
-    --bg-hover:        #fed7aa;
-    --loader-overlay:  rgba(255, 247, 237, 0.88);
-    --border-color:    #fed7aa;
-    --border-soft:     #ffedd5;
-    --text-primary:    #7c2d12;
-    --text-secondary:  #9a3412;
-    --text-muted:      #fb923c;
-    --text-invert:     #ffffff;
-    --accent:          #ea580c;
-    --accent-hover:    #c2410c;
-    --accent-soft:     #ffedd5;
-    --accent-border:   #fdba74;
-    --shadow-sm:       0 1px 3px rgba(124, 45, 18, 0.08);
-    --shadow-md:       0 0.5rem 1rem rgba(124, 45, 18, 0.12);
-    --status-green:     #16a34a;
-    --status-orange:    #ea580c;
+/* ============================================================
+   ОСОБАЯ ТЕМА: «Лимон» — светло-жёлтая солнечная тема
+   ============================================================ */
+[data-theme="lemon"] {
+    --bg-body:         #fefce8;
+    --bg-surface:      #fffff7;
+    --bg-surface-alt:  #fef9c3;
+    --bg-surface-soft: #fefde0;
+    --bg-hover:        #fef08a;
+    --loader-overlay:  rgba(254, 252, 232, 0.92);
+    --border-color:    #e8d463;
+    --border-soft:     #f5ebb0;
+    --text-primary:    #3f3305;
+    --text-secondary:  #6b5709;
+    --text-muted:      #9a821f;
+    --text-invert:     #2d2403;
+    --accent:          #eab308;
+    --accent-hover:    #ca8a04;
+    --accent-soft:     #fef9c3;
+    --accent-border:   #facc15;
+    --shadow-sm:       0 1px 3px rgba(63, 51, 5, 0.08);
+    --shadow-md:       0 0.5rem 1rem rgba(63, 51, 5, 0.12);
+    --status-green:     #4d7c0f;
+    --status-orange:    #d97706;
     --status-red:       #dc2626;
-    --status-completed: #fdba74;
-    --event-color:       #16a34a;
-    --custom-pair-color: #9333ea;
-    --chart-passed:     #ea580c;
-    --chart-remaining:  #fed7aa;
-    --chart-lab-done:   #16a34a;
-    --chart-lab-left:   #f43f5e;
-    --chart-tooltip-bg:   rgba(124, 45, 18, 0.92);
-    --chart-tooltip-text: #fff7ed;
-    --friend-common-bg:       #65a30d;
+    --status-completed: #d9cf8e;
+    --event-color:       #65a30d;
+    --custom-pair-color: #a16207;
+    --chart-passed:     #eab308;
+    --chart-remaining:  #f0e6a3;
+    --chart-lab-done:   #65a30d;
+    --chart-lab-left:   #facc15;
+    --chart-tooltip-bg:   rgba(63, 51, 5, 0.95);
+    --chart-tooltip-text: #fefce8;
+    --friend-common-bg:       #ca8a04;
     --friend-common-text:     #ffffff;
     --friend-warning-bg:      #dc2626;
     --friend-warning-text:    #ffffff;
     --friend-same-bg:         #ecfccb;
     --friend-same-text:       #3f6212;
-    --friend-same-border:     #84cc16;
-    --friend-info-bg:         #ffedd5;
-    --friend-info-text:       #9a3412;
-    --friend-info-border:     #fb923c;
+    --friend-same-border:     #a3e635;
+    --friend-info-bg:         #fef9c3;
+    --friend-info-text:       #713f12;
+    --friend-info-border:     #facc15;
     --font-display: 'Inter', sans-serif;
+}
+
+[data-theme="lemon"] body {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160' viewBox='0 0 160 160'%3E%3Ctext x='80' y='80' font-size='78' text-anchor='middle' dominant-baseline='central' opacity='0.11'%3E%F0%9F%8D%8B%3C/text%3E%3C/svg%3E");
+    background-repeat: repeat;
+    background-attachment: fixed;
 }
 
 [data-theme="ocean"] {
@@ -398,6 +407,542 @@
 }
 
 /* ============================================================
+   ОСОБАЯ ТЕМА: «Лаванда» — мягкий сиреневый и прованс
+   ============================================================ */
+[data-theme="lavender"] {
+    --bg-body:         #f5f3ff;
+    --bg-surface:      #ffffff;
+    --bg-surface-alt:  #ede9fe;
+    --bg-surface-soft: #f5f3ff;
+    --bg-hover:        #ddd6fe;
+    --loader-overlay:  rgba(245, 243, 255, 0.92);
+    --border-color:    #c4b5fd;
+    --border-soft:     #e5deff;
+    --text-primary:    #2e1065;
+    --text-secondary:  #5b21b6;
+    --text-muted:      #7c5ab8;
+    --text-invert:     #ffffff;
+    --accent:          #7c3aed;
+    --accent-hover:    #6d28d9;
+    --accent-soft:     #ede9fe;
+    --accent-border:   #a78bfa;
+    --shadow-sm:       0 1px 3px rgba(46, 16, 101, 0.08);
+    --shadow-md:       0 0.5rem 1rem rgba(46, 16, 101, 0.12);
+    --status-green:     #059669;
+    --status-orange:    #d97706;
+    --status-red:       #dc2626;
+    --status-completed: #c4b5fd;
+    --event-color:       #059669;
+    --custom-pair-color: #9333ea;
+    --chart-passed:     #7c3aed;
+    --chart-remaining:  #ddd6fe;
+    --chart-lab-done:   #6d28d9;
+    --chart-lab-left:   #a78bfa;
+    --chart-tooltip-bg:   rgba(46, 16, 101, 0.95);
+    --chart-tooltip-text: #f5f3ff;
+    --friend-common-bg:       #7c3aed;
+    --friend-common-text:     #ffffff;
+    --friend-warning-bg:      #c026d3;
+    --friend-warning-text:    #ffffff;
+    --friend-same-bg:         #ede9fe;
+    --friend-same-text:       #5b21b6;
+    --friend-same-border:     #a78bfa;
+    --friend-info-bg:         #f3e8ff;
+    --friend-info-text:       #6b21a8;
+    --friend-info-border:     #c084fc;
+    --font-display: 'M PLUS Rounded 1c', 'Inter', sans-serif;
+}
+
+[data-theme="lavender"] body {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160' viewBox='0 0 160 160'%3E%3Ctext x='80' y='80' font-size='84' text-anchor='middle' dominant-baseline='central' opacity='0.11'%3E%F0%9F%92%9C%3C/text%3E%3C/svg%3E");
+    background-repeat: repeat;
+    background-attachment: fixed;
+}
+
+[data-theme="lavender"] .brand-title,
+[data-theme="lavender"] .day-header,
+[data-theme="lavender"] .schedule-summary {
+    font-family: var(--font-display);
+    font-weight: 700;
+}
+
+/* ============================================================
+   ОСОБАЯ ТЕМА: «Осень» — тёплый янтарь и кленовый лес
+   ============================================================ */
+[data-theme="autumn"] {
+    --bg-body:         #fbf5ec;
+    --bg-surface:      #fffdf9;
+    --bg-surface-alt:  #f7ead8;
+    --bg-surface-soft: #fcf6ee;
+    --bg-hover:        #efd9bb;
+    --loader-overlay:  rgba(251, 245, 236, 0.92);
+    --border-color:    #e3c49a;
+    --border-soft:     #f2e2cb;
+    --text-primary:    #3b1d0c;
+    --text-secondary:  #7c3f1c;
+    --text-muted:      #a16b3f;
+    --text-invert:     #ffffff;
+    --accent:          #c2410c;
+    --accent-hover:    #9a3412;
+    --accent-soft:     #ffedd5;
+    --accent-border:   #fdba74;
+    --shadow-sm:       0 1px 3px rgba(59, 29, 12, 0.08);
+    --shadow-md:       0 0.5rem 1rem rgba(59, 29, 12, 0.12);
+    --status-green:     #4d7c0f;
+    --status-orange:    #d97706;
+    --status-red:       #b91c1c;
+    --status-completed: #d6b89c;
+    --event-color:       #65a30d;
+    --custom-pair-color: #b45309;
+    --chart-passed:     #c2410c;
+    --chart-remaining:  #f1dec5;
+    --chart-lab-done:   #65a30d;
+    --chart-lab-left:   #ea580c;
+    --chart-tooltip-bg:   rgba(59, 29, 12, 0.95);
+    --chart-tooltip-text: #fff7ed;
+    --friend-common-bg:       #c2410c;
+    --friend-common-text:     #ffffff;
+    --friend-warning-bg:      #b45309;
+    --friend-warning-text:    #ffffff;
+    --friend-same-bg:         #ffedd5;
+    --friend-same-text:       #9a3412;
+    --friend-same-border:     #fdba74;
+    --friend-info-bg:         #fef3c7;
+    --friend-info-text:       #92400e;
+    --friend-info-border:     #fcd34d;
+    --font-display: 'Inter', sans-serif;
+}
+
+[data-theme="autumn"] body {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160' viewBox='0 0 160 160'%3E%3Ctext x='80' y='80' font-size='84' text-anchor='middle' dominant-baseline='central' opacity='0.12'%3E%F0%9F%8D%81%3C/text%3E%3C/svg%3E");
+    background-repeat: repeat;
+    background-attachment: fixed;
+}
+
+[data-theme="autumn"] .brand-title {
+    font-family: var(--font-display);
+    font-weight: 800;
+}
+
+/* ============================================================
+   ОСОБЫЕ ТЁМНЫЕ ТЕМЫ (8 вариантов на основе тёмной темы)
+   ============================================================ */
+
+/* 1. Лесная (тёмная) */
+[data-theme="forest-dark"] {
+    --bg-body:         #0d1712;
+    --bg-surface:      #13221a;
+    --bg-surface-alt:  #1b2f24;
+    --bg-surface-soft: #101c16;
+    --bg-hover:        #243d2f;
+    --loader-overlay:  rgba(13, 23, 18, 0.92);
+    --border-color:    #2c4a39;
+    --border-soft:     #1b2f24;
+    --text-primary:    #e4f5ec;
+    --text-secondary:  #9fd0b4;
+    --text-muted:      #67997d;
+    --text-invert:     #0b1410;
+    --accent:          #34d399;
+    --accent-hover:    #10b981;
+    --accent-soft:     #123125;
+    --accent-border:   #2d6f54;
+    --shadow-sm:       0 1px 3px rgba(0, 0, 0, 0.38);
+    --shadow-md:       0 0.5rem 1rem rgba(0, 0, 0, 0.48);
+    --status-green:     #4ade80;
+    --status-orange:    #fbbf24;
+    --status-red:       #f87171;
+    --status-completed: #365645;
+    --event-color:       #4ade80;
+    --custom-pair-color: #2dd4bf;
+    --chart-passed:     #34d399;
+    --chart-remaining:  #20382b;
+    --chart-lab-done:   #4ade80;
+    --chart-lab-left:   #274937;
+    --chart-tooltip-bg:   rgba(13, 23, 18, 0.96);
+    --chart-tooltip-text: #e4f5ec;
+    --friend-common-bg:       #059669;
+    --friend-common-text:     #ffffff;
+    --friend-warning-bg:      #d97706;
+    --friend-warning-text:    #ffffff;
+    --friend-same-bg:         #112d21;
+    --friend-same-text:       #6ee7b7;
+    --friend-same-border:     #34d399;
+    --friend-info-bg:         #122b28;
+    --friend-info-text:       #5eead4;
+    --friend-info-border:     #2dd4bf;
+    --font-display: 'Inter', sans-serif;
+}
+
+/* 2. Лимон (тёмная) */
+[data-theme="lemon-dark"] {
+    --bg-body:         #16150b;
+    --bg-surface:      #211f10;
+    --bg-surface-alt:  #2d2a16;
+    --bg-surface-soft: #1b190d;
+    --bg-hover:        #3a361d;
+    --loader-overlay:  rgba(22, 21, 11, 0.92);
+    --border-color:    #4b4420;
+    --border-soft:     #2d2a16;
+    --text-primary:    #fefce8;
+    --text-secondary:  #e5d98a;
+    --text-muted:      #a89948;
+    --text-invert:     #1c1805;
+    --accent:          #facc15;
+    --accent-hover:    #eab308;
+    --accent-soft:     #362f0b;
+    --accent-border:   #8a7415;
+    --shadow-sm:       0 1px 3px rgba(0, 0, 0, 0.38);
+    --shadow-md:       0 0.5rem 1rem rgba(0, 0, 0, 0.48);
+    --status-green:     #a3e635;
+    --status-orange:    #fbbf24;
+    --status-red:       #f87171;
+    --status-completed: #524b27;
+    --event-color:       #a3e635;
+    --custom-pair-color: #fbbf24;
+    --chart-passed:     #facc15;
+    --chart-remaining:  #353118;
+    --chart-lab-done:   #a3e635;
+    --chart-lab-left:   #4b4319;
+    --chart-tooltip-bg:   rgba(22, 21, 11, 0.96);
+    --chart-tooltip-text: #fefce8;
+    --friend-common-bg:       #ca8a04;
+    --friend-common-text:     #1c1805;
+    --friend-warning-bg:      #dc2626;
+    --friend-warning-text:    #ffffff;
+    --friend-same-bg:         #252c11;
+    --friend-same-text:       #bef264;
+    --friend-same-border:     #a3e635;
+    --friend-info-bg:         #332d0d;
+    --friend-info-text:       #fde047;
+    --friend-info-border:     #eab308;
+    --font-display: 'Inter', sans-serif;
+}
+[data-theme="lemon-dark"] body {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160' viewBox='0 0 160 160'%3E%3Ctext x='80' y='80' font-size='78' text-anchor='middle' dominant-baseline='central' opacity='0.06'%3E%F0%9F%8D%8B%3C/text%3E%3C/svg%3E");
+    background-repeat: repeat;
+    background-attachment: fixed;
+}
+
+/* 3. Океан (тёмная) */
+[data-theme="ocean-dark"] {
+    --bg-body:         #08161b;
+    --bg-surface:      #0e2229;
+    --bg-surface-alt:  #15303a;
+    --bg-surface-soft: #0b1c22;
+    --bg-hover:        #1d3e4a;
+    --loader-overlay:  rgba(8, 22, 27, 0.92);
+    --border-color:    #244c59;
+    --border-soft:     #15303a;
+    --text-primary:    #e6fbff;
+    --text-secondary:  #99dbe8;
+    --text-muted:      #5e9eab;
+    --text-invert:     #061419;
+    --accent:          #22d3ee;
+    --accent-hover:    #06b6d4;
+    --accent-soft:     #0c333d;
+    --accent-border:   #1e7285;
+    --shadow-sm:       0 1px 3px rgba(0, 0, 0, 0.38);
+    --shadow-md:       0 0.5rem 1rem rgba(0, 0, 0, 0.48);
+    --status-green:     #2dd4bf;
+    --status-orange:    #fbbf24;
+    --status-red:       #f87171;
+    --status-completed: #2a4a55;
+    --event-color:       #2dd4bf;
+    --custom-pair-color: #60a5fa;
+    --chart-passed:     #22d3ee;
+    --chart-remaining:  #1a3944;
+    --chart-lab-done:   #2dd4bf;
+    --chart-lab-left:   #1d4552;
+    --chart-tooltip-bg:   rgba(8, 22, 27, 0.96);
+    --chart-tooltip-text: #e6fbff;
+    --friend-common-bg:       #0891b2;
+    --friend-common-text:     #ffffff;
+    --friend-warning-bg:      #d97706;
+    --friend-warning-text:    #ffffff;
+    --friend-same-bg:         #0e2f2e;
+    --friend-same-text:       #5eead4;
+    --friend-same-border:     #2dd4bf;
+    --friend-info-bg:         #0c2c38;
+    --friend-info-text:       #67e8f9;
+    --friend-info-border:     #22d3ee;
+    --font-display: 'Inter', sans-serif;
+}
+
+/* 4. Ежики (тёмная) */
+[data-theme="hedgehog-dark"] {
+    --bg-body:         #17120e;
+    --bg-surface:      #221b15;
+    --bg-surface-alt:  #2e241c;
+    --bg-surface-soft: #1c1611;
+    --bg-hover:        #3b2f25;
+    --loader-overlay:  rgba(23, 18, 14, 0.92);
+    --border-color:    #4d3d30;
+    --border-soft:     #2e241c;
+    --text-primary:    #f6ece0;
+    --text-secondary:  #d1b89e;
+    --text-muted:      #9b8269;
+    --text-invert:     #19120c;
+    --accent:          #d99b62;
+    --accent-hover:    #c48248;
+    --accent-soft:     #362617;
+    --accent-border:   #7c5634;
+    --shadow-sm:       0 1px 3px rgba(0, 0, 0, 0.38);
+    --shadow-md:       0 0.5rem 1rem rgba(0, 0, 0, 0.48);
+    --status-green:     #84cc16;
+    --status-orange:    #f59e0b;
+    --status-red:       #f87171;
+    --status-completed: #524234;
+    --event-color:       #84cc16;
+    --custom-pair-color: #eab308;
+    --chart-passed:     #d99b62;
+    --chart-remaining:  #3a2e24;
+    --chart-lab-done:   #a3e635;
+    --chart-lab-left:   #4b3a2b;
+    --chart-tooltip-bg:   rgba(23, 18, 14, 0.96);
+    --chart-tooltip-text: #f6ece0;
+    --friend-common-bg:       #a1622a;
+    --friend-common-text:     #ffffff;
+    --friend-warning-bg:      #b45309;
+    --friend-warning-text:    #ffffff;
+    --friend-same-bg:         #252c16;
+    --friend-same-text:       #bef264;
+    --friend-same-border:     #84cc16;
+    --friend-info-bg:         #332417;
+    --friend-info-text:       #f3c99b;
+    --friend-info-border:     #d99b62;
+    --font-display: 'Fredoka', 'Inter', sans-serif;
+}
+[data-theme="hedgehog-dark"] body {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160' viewBox='0 0 160 160'%3E%3Ctext x='80' y='80' font-size='90' text-anchor='middle' dominant-baseline='central' opacity='0.06'%3E%F0%9F%A6%94%3C/text%3E%3C/svg%3E");
+    background-repeat: repeat;
+    background-attachment: fixed;
+}
+[data-theme="hedgehog-dark"] .brand-title { font-size: 1.6rem; }
+[data-theme="hedgehog-dark"] .brand-title #ezh-logo { font-size: 2.6rem; }
+
+/* 5. Южный (тёмная) */
+[data-theme="southpark-dark"] {
+    --bg-body:         #131720;
+    --bg-surface:      #1c2230;
+    --bg-surface-alt:  #252d3f;
+    --bg-surface-soft: #171c27;
+    --bg-hover:        #303a50;
+    --loader-overlay:  rgba(19, 23, 32, 0.92);
+    --border-color:    #3c4760;
+    --border-soft:     #252d3f;
+    --text-primary:    #f1f5f9;
+    --text-secondary:  #cbd5e1;
+    --text-muted:      #8b9ab2;
+    --text-invert:     #0f172a;
+    --accent:          #f87171;
+    --accent-hover:    #ef4444;
+    --accent-soft:     #381a1f;
+    --accent-border:   #8f2d38;
+    --shadow-sm:       0 1px 3px rgba(0, 0, 0, 0.38);
+    --shadow-md:       0 0.5rem 1rem rgba(0, 0, 0, 0.48);
+    --status-green:     #4ade80;
+    --status-orange:    #fb923c;
+    --status-red:       #f87171;
+    --status-completed: #465066;
+    --event-color:       #4ade80;
+    --custom-pair-color: #60a5fa;
+    --chart-passed:     #f87171;
+    --chart-remaining:  #2c3548;
+    --chart-lab-done:   #60a5fa;
+    --chart-lab-left:   #47333d;
+    --chart-tooltip-bg:   rgba(19, 23, 32, 0.96);
+    --chart-tooltip-text: #f1f5f9;
+    --friend-common-bg:       #ef4444;
+    --friend-common-text:     #ffffff;
+    --friend-warning-bg:      #f97316;
+    --friend-warning-text:    #ffffff;
+    --friend-same-bg:         #143025;
+    --friend-same-text:       #6ee7b7;
+    --friend-same-border:     #4ade80;
+    --friend-info-bg:         #182942;
+    --friend-info-text:       #93c5fd;
+    --friend-info-border:     #60a5fa;
+    --font-display: 'Fredoka', 'Inter', sans-serif;
+}
+[data-theme="southpark-dark"] body {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160' viewBox='0 0 160 160'%3E%3Ctext x='80' y='80' font-size='84' text-anchor='middle' dominant-baseline='central' opacity='0.06'%3E%F0%9F%8E%BF%3C/text%3E%3C/svg%3E");
+    background-repeat: repeat;
+    background-attachment: fixed;
+}
+[data-theme="southpark-dark"] .brand-title,
+[data-theme="southpark-dark"] .day-header,
+[data-theme="southpark-dark"] .schedule-summary {
+    font-family: var(--font-display);
+    font-weight: 700;
+}
+
+/* 6. Сакура (тёмная) */
+[data-theme="anime-dark"] {
+    --bg-body:         #191018;
+    --bg-surface:      #251824;
+    --bg-surface-alt:  #332032;
+    --bg-surface-soft: #1f141e;
+    --bg-hover:        #422a40;
+    --loader-overlay:  rgba(25, 16, 24, 0.92);
+    --border-color:    #563552;
+    --border-soft:     #332032;
+    --text-primary:    #fdf2f8;
+    --text-secondary:  #f5b8da;
+    --text-muted:      #b87ea0;
+    --text-invert:     #240d1d;
+    --accent:          #f472b6;
+    --accent-hover:    #ec4899;
+    --accent-soft:     #3b1a30;
+    --accent-border:   #923368;
+    --shadow-sm:       0 1px 3px rgba(0, 0, 0, 0.38);
+    --shadow-md:       0 0.5rem 1rem rgba(0, 0, 0, 0.48);
+    --status-green:     #34d399;
+    --status-orange:    #fbbf24;
+    --status-red:       #fb7185;
+    --status-completed: #5a3c58;
+    --event-color:       #34d399;
+    --custom-pair-color: #c084fc;
+    --chart-passed:     #f472b6;
+    --chart-remaining:  #3a2538;
+    --chart-lab-done:   #c084fc;
+    --chart-lab-left:   #4d2842;
+    --chart-tooltip-bg:   rgba(25, 16, 24, 0.96);
+    --chart-tooltip-text: #fdf2f8;
+    --friend-common-bg:       #db2777;
+    --friend-common-text:     #ffffff;
+    --friend-warning-bg:      #9333ea;
+    --friend-warning-text:    #ffffff;
+    --friend-same-bg:         #3b1930;
+    --friend-same-text:       #f9a8d4;
+    --friend-same-border:     #f472b6;
+    --friend-info-bg:         #2c193f;
+    --friend-info-text:       #d8b4fe;
+    --friend-info-border:     #c084fc;
+    --font-display: 'M PLUS Rounded 1c', 'Inter', sans-serif;
+}
+[data-theme="anime-dark"] body {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160' viewBox='0 0 160 160'%3E%3Ctext x='80' y='80' font-size='90' text-anchor='middle' dominant-baseline='central' opacity='0.07'%3E%F0%9F%8C%B8%3C/text%3E%3C/svg%3E");
+    background-repeat: repeat;
+    background-attachment: fixed;
+}
+[data-theme="anime-dark"] .brand-title,
+[data-theme="anime-dark"] .day-header,
+[data-theme="anime-dark"] .schedule-summary {
+    font-family: var(--font-display);
+    font-weight: 700;
+}
+
+/* 7. Лаванда (тёмная) */
+[data-theme="lavender-dark"] {
+    --bg-body:         #130f20;
+    --bg-surface:      #1c172e;
+    --bg-surface-alt:  #27203f;
+    --bg-surface-soft: #171327;
+    --bg-hover:        #332a52;
+    --loader-overlay:  rgba(19, 15, 32, 0.92);
+    --border-color:    #44386c;
+    --border-soft:     #27203f;
+    --text-primary:    #f5f3ff;
+    --text-secondary:  #d0c4fa;
+    --text-muted:      #8f80c2;
+    --text-invert:     #161029;
+    --accent:          #a78bfa;
+    --accent-hover:    #8b5cf6;
+    --accent-soft:     #2a1f4d;
+    --accent-border:   #6349a8;
+    --shadow-sm:       0 1px 3px rgba(0, 0, 0, 0.38);
+    --shadow-md:       0 0.5rem 1rem rgba(0, 0, 0, 0.48);
+    --status-green:     #34d399;
+    --status-orange:    #fbbf24;
+    --status-red:       #f87171;
+    --status-completed: #4b3e73;
+    --event-color:       #34d399;
+    --custom-pair-color: #c084fc;
+    --chart-passed:     #a78bfa;
+    --chart-remaining:  #2e264a;
+    --chart-lab-done:   #a78bfa;
+    --chart-lab-left:   #3c3061;
+    --chart-tooltip-bg:   rgba(19, 15, 32, 0.96);
+    --chart-tooltip-text: #f5f3ff;
+    --friend-common-bg:       #7c3aed;
+    --friend-common-text:     #ffffff;
+    --friend-warning-bg:      #c026d3;
+    --friend-warning-text:    #ffffff;
+    --friend-same-bg:         #271e47;
+    --friend-same-text:       #c4b5fd;
+    --friend-same-border:     #a78bfa;
+    --friend-info-bg:         #2e1a47;
+    --friend-info-text:       #e9d5ff;
+    --friend-info-border:     #c084fc;
+    --font-display: 'M PLUS Rounded 1c', 'Inter', sans-serif;
+}
+[data-theme="lavender-dark"] body {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160' viewBox='0 0 160 160'%3E%3Ctext x='80' y='80' font-size='84' text-anchor='middle' dominant-baseline='central' opacity='0.06'%3E%F0%9F%92%9C%3C/text%3E%3C/svg%3E");
+    background-repeat: repeat;
+    background-attachment: fixed;
+}
+[data-theme="lavender-dark"] .brand-title,
+[data-theme="lavender-dark"] .day-header,
+[data-theme="lavender-dark"] .schedule-summary {
+    font-family: var(--font-display);
+    font-weight: 700;
+}
+
+/* 8. Осень (тёмная) */
+[data-theme="autumn-dark"] {
+    --bg-body:         #19110c;
+    --bg-surface:      #241912;
+    --bg-surface-alt:  #312218;
+    --bg-surface-soft: #1e150f;
+    --bg-hover:        #402c1f;
+    --loader-overlay:  rgba(25, 17, 12, 0.92);
+    --border-color:    #563c29;
+    --border-soft:     #312218;
+    --text-primary:    #fff4eb;
+    --text-secondary:  #e3be9e;
+    --text-muted:      #a88263;
+    --text-invert:     #1c110a;
+    --accent:          #fb923c;
+    --accent-hover:    #f97316;
+    --accent-soft:     #3b2212;
+    --accent-border:   #934b1f;
+    --shadow-sm:       0 1px 3px rgba(0, 0, 0, 0.38);
+    --shadow-md:       0 0.5rem 1rem rgba(0, 0, 0, 0.48);
+    --status-green:     #84cc16;
+    --status-orange:    #fbbf24;
+    --status-red:       #f87171;
+    --status-completed: #564030;
+    --event-color:       #84cc16;
+    --custom-pair-color: #f59e0b;
+    --chart-passed:     #fb923c;
+    --chart-remaining:  #3b291d;
+    --chart-lab-done:   #a3e635;
+    --chart-lab-left:   #52301b;
+    --chart-tooltip-bg:   rgba(25, 17, 12, 0.96);
+    --chart-tooltip-text: #fff4eb;
+    --friend-common-bg:       #c2410c;
+    --friend-common-text:     #ffffff;
+    --friend-warning-bg:      #b45309;
+    --friend-warning-text:    #ffffff;
+    --friend-same-bg:         #252c13;
+    --friend-same-text:       #bef264;
+    --friend-same-border:     #84cc16;
+    --friend-info-bg:         #3b2313;
+    --friend-info-text:       #fdba74;
+    --friend-info-border:     #fb923c;
+    --font-display: 'Inter', sans-serif;
+}
+[data-theme="autumn-dark"] body {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160' viewBox='0 0 160 160'%3E%3Ctext x='80' y='80' font-size='84' text-anchor='middle' dominant-baseline='central' opacity='0.06'%3E%F0%9F%8D%81%3C/text%3E%3C/svg%3E");
+    background-repeat: repeat;
+    background-attachment: fixed;
+}
+[data-theme="autumn-dark"] .brand-title {
+    font-family: var(--font-display);
+    font-weight: 800;
+}
+
+/* ============================================================
    OLED-ТЕМА 1: «OLED Deep» — чистый чёрный фон
    ============================================================ */
 [data-theme="oled"] {
@@ -526,6 +1071,138 @@
 }
 
 [data-theme="oled-warm"] #globalLoader {
+    background: rgba(0, 0, 0, 0.95);
+}
+
+/* ============================================================
+   OLED-ТЕМА 3: «OLED Emerald» — чёрный фон + изумрудные акценты
+   ============================================================ */
+[data-theme="oled-matrix"] {
+    --bg-body:         #000000;
+    --bg-surface:      #050a07;
+    --bg-surface-alt:  #0b1610;
+    --bg-surface-soft: #030604;
+    --bg-hover:        #12241a;
+    --loader-overlay:  rgba(0, 0, 0, 0.92);
+    --border-color:    #142e1f;
+    --border-soft:     #0b1a11;
+    --text-primary:    #ecfdf5;
+    --text-secondary:  #a7f3d0;
+    --text-muted:      #4e8f72;
+    --text-invert:     #000000;
+
+    --accent:          #10b981;
+    --accent-hover:    #34d399;
+    --accent-soft:     #06281c;
+    --accent-border:   #0f5c41;
+
+    --shadow-sm:       0 1px 3px rgba(0, 0, 0, 0.9);
+    --shadow-md:       0 0.5rem 1rem rgba(0, 0, 0, 1);
+
+    --status-green:     #34d399;
+    --status-orange:    #fbbf24;
+    --status-red:       #f87171;
+    --status-completed: #274537;
+
+    --event-color:       #34d399;
+    --custom-pair-color: #2dd4bf;
+
+    --chart-passed:     #10b981;
+    --chart-remaining:  #142e1f;
+    --chart-lab-done:   #34d399;
+    --chart-lab-left:   #1a4735;
+    --chart-tooltip-bg:   rgba(11, 22, 16, 0.98);
+    --chart-tooltip-text: #ecfdf5;
+
+    --friend-common-bg:       #059669;
+    --friend-common-text:     #ffffff;
+    --friend-warning-bg:      #b45309;
+    --friend-warning-text:    #ffffff;
+    --friend-same-bg:         #06281c;
+    --friend-same-text:       #6ee7b7;
+    --friend-same-border:     #10b981;
+    --friend-info-bg:         #062326;
+    --friend-info-text:       #5eead4;
+    --friend-info-border:     #2dd4bf;
+
+    --font-display: 'Inter', sans-serif;
+}
+
+[data-theme="oled-matrix"] .task-card,
+[data-theme="oled-matrix"] .day-col,
+[data-theme="oled-matrix"] .friend-wrapper,
+[data-theme="oled-matrix"] .bg-white.rounded.shadow-sm {
+    box-shadow: none !important;
+    border: 1px solid var(--border-color) !important;
+}
+
+[data-theme="oled-matrix"] #globalLoader {
+    background: rgba(0, 0, 0, 0.95);
+}
+
+/* ============================================================
+   OLED-ТЕМА 4: «OLED Rose» — чёрный фон + розово-рубиновые акценты
+   ============================================================ */
+[data-theme="oled-rose"] {
+    --bg-body:         #000000;
+    --bg-surface:      #0a0508;
+    --bg-surface-alt:  #170b12;
+    --bg-surface-soft: #050204;
+    --bg-hover:        #24111c;
+    --loader-overlay:  rgba(0, 0, 0, 0.92);
+    --border-color:    #2d1623;
+    --border-soft:     #170b12;
+    --text-primary:    #fff1f2;
+    --text-secondary:  #fecdd3;
+    --text-muted:      #9f6477;
+    --text-invert:     #000000;
+
+    --accent:          #fb7185;
+    --accent-hover:    #fda4af;
+    --accent-soft:     #2e0d1a;
+    --accent-border:   #7f1d42;
+
+    --shadow-sm:       0 1px 3px rgba(0, 0, 0, 0.9);
+    --shadow-md:       0 0.5rem 1rem rgba(0, 0, 0, 1);
+
+    --status-green:     #4ade80;
+    --status-orange:    #fbbf24;
+    --status-red:       #f43f5e;
+    --status-completed: #4a2a38;
+
+    --event-color:       #4ade80;
+    --custom-pair-color: #c084fc;
+
+    --chart-passed:     #fb7185;
+    --chart-remaining:  #2d1623;
+    --chart-lab-done:   #fb7185;
+    --chart-lab-left:   #451a2b;
+    --chart-tooltip-bg:   rgba(23, 11, 18, 0.98);
+    --chart-tooltip-text: #fff1f2;
+
+    --friend-common-bg:       #e11d48;
+    --friend-common-text:     #ffffff;
+    --friend-warning-bg:      #c026d3;
+    --friend-warning-text:    #ffffff;
+    --friend-same-bg:         #2e0d1a;
+    --friend-same-text:       #fda4af;
+    --friend-same-border:     #fb7185;
+    --friend-info-bg:         #26102e;
+    --friend-info-text:       #e9d5ff;
+    --friend-info-border:     #c084fc;
+
+    --font-display: 'Inter', sans-serif;
+}
+
+[data-theme="oled-rose"] .task-card,
+[data-theme="oled-rose"] .day-col,
+[data-theme="oled-rose"] .friend-wrapper,
+[data-theme="oled-rose"] .bg-white.rounded.shadow-sm {
+    box-shadow: none !important;
+    border: 1px solid var(--border-color) !important;
+}
+
+[data-theme="oled-rose"] #globalLoader {
     background: rgba(0, 0, 0, 0.95);
 }
 

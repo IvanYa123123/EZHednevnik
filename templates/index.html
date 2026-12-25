@@ -12,7 +12,8 @@
         try {
             var t = localStorage.getItem('theme') || 'light';
             document.documentElement.setAttribute('data-theme', t);
-            document.documentElement.setAttribute('data-bs-theme', (t === 'dark' || t === 'oled' || t === 'oled-warm') ? 'dark' : 'light');
+            const isDarkInit = t === 'dark' || t === 'oled' || t === 'oled-warm' || t === 'oled-matrix' || t === 'oled-rose' || (typeof t === 'string' && t.endsWith('-dark'));
+document.documentElement.setAttribute('data-bs-theme', isDarkInit ? 'dark' : 'light');
             if (t === 'custom') {
                 var raw = localStorage.getItem('customTheme');
                 if (raw) {
@@ -429,7 +430,7 @@
                 <div class="widget-card" id="widgetPacingCard" data-draggable-widget>
                     <div class="widget-header">
                         <span class="widget-drag-handle" title="Перетащить">⋮⋮</span>
-                        <h6 class="widget-title">Темп сдачи лаб</h6>
+                        <h6 class="widget-title clickable" onclick="showLabs()" title="Открыть управление лабами">Темп сдачи лаб</h6>
                         <div class="widget-header-actions">
                             <button class="widget-close-btn" onclick="hideWidget('widgetPacingCard', 'settingsToggleWidgetPacing')" title="Скрыть">✕</button>
                         </div>
@@ -1215,26 +1216,46 @@
               <div class="theme-grid">
                 <button type="button" class="theme-btn" data-theme-id="light" onclick="setThemeFromSettings('light')">☀️ Светлая</button>
                 <button type="button" class="theme-btn" data-theme-id="dark" onclick="setThemeFromSettings('dark')">🌙 Тёмная</button>
+              </div>
+            </div>
+
+            <div class="theme-category">
+              <div class="theme-category-title-row">
+                <div class="theme-category-title">Особые</div>
+                <button type="button" id="specialThemesModeBtn" class="special-theme-mode-btn"
+                        onclick="toggleSpecialThemesMode()"
+                        title="Светлые особые темы — нажмите для тёмных"
+                        aria-label="Переключить светлый/тёмный режим особых тем"></button>
+              </div>
+              <div class="theme-grid" id="specialThemesLightGrid">
                 <button type="button" class="theme-btn" data-theme-id="forest" onclick="setThemeFromSettings('forest')">🌿 Лесная</button>
-                <button type="button" class="theme-btn" data-theme-id="sunset" onclick="setThemeFromSettings('sunset')">🌅 Закат</button>
+                <button type="button" class="theme-btn" data-theme-id="lemon" onclick="setThemeFromSettings('lemon')">🍋 Лимон</button>
                 <button type="button" class="theme-btn" data-theme-id="ocean" onclick="setThemeFromSettings('ocean')">🌊 Океан</button>
-              </div>
-            </div>
-
-            <div class="theme-category">
-              <div class="theme-category-title">Особые</div>
-              <div class="theme-grid">
                 <button type="button" class="theme-btn" data-theme-id="hedgehog" onclick="setThemeFromSettings('hedgehog')">🦔 Ежики</button>
-                <button type="button" class="theme-btn" data-theme-id="southpark" onclick="setThemeFromSettings('southpark')">🎿 Южный парк</button>
-                <button type="button" class="theme-btn" data-theme-id="anime" onclick="setThemeFromSettings('anime')">🌸 Аниме</button>
+                <button type="button" class="theme-btn" data-theme-id="southpark" onclick="setThemeFromSettings('southpark')">🎿 Южный</button>
+                <button type="button" class="theme-btn" data-theme-id="anime" onclick="setThemeFromSettings('anime')">🌸 Сакура</button>
+                <button type="button" class="theme-btn" data-theme-id="lavender" onclick="setThemeFromSettings('lavender')">💜 Лаванда</button>
+                <button type="button" class="theme-btn" data-theme-id="autumn" onclick="setThemeFromSettings('autumn')">🍁 Осень</button>
+              </div>
+              <div class="theme-grid" id="specialThemesDarkGrid" style="display: none;">
+                <button type="button" class="theme-btn" data-theme-id="forest-dark" onclick="setThemeFromSettings('forest-dark')">🌿 Лесная</button>
+                <button type="button" class="theme-btn" data-theme-id="lemon-dark" onclick="setThemeFromSettings('lemon-dark')">🍋 Лимон</button>
+                <button type="button" class="theme-btn" data-theme-id="ocean-dark" onclick="setThemeFromSettings('ocean-dark')">🌊 Океан</button>
+                <button type="button" class="theme-btn" data-theme-id="hedgehog-dark" onclick="setThemeFromSettings('hedgehog-dark')">🦔 Ежики</button>
+                <button type="button" class="theme-btn" data-theme-id="southpark-dark" onclick="setThemeFromSettings('southpark-dark')">🎿 Южный</button>
+                <button type="button" class="theme-btn" data-theme-id="anime-dark" onclick="setThemeFromSettings('anime-dark')">🌸 Сакура</button>
+                <button type="button" class="theme-btn" data-theme-id="lavender-dark" onclick="setThemeFromSettings('lavender-dark')">💜 Лаванда</button>
+                <button type="button" class="theme-btn" data-theme-id="autumn-dark" onclick="setThemeFromSettings('autumn-dark')">🍁 Осень</button>
               </div>
             </div>
 
             <div class="theme-category">
-              <div class="theme-category-title">OLED (чёрный фон)</div>
+              <div class="theme-category-title">OLED</div>
               <div class="theme-grid">
                 <button type="button" class="theme-btn" data-theme-id="oled" onclick="setThemeFromSettings('oled')">🌑 OLED Deep</button>
                 <button type="button" class="theme-btn" data-theme-id="oled-warm" onclick="setThemeFromSettings('oled-warm')">🔥 OLED Warm</button>
+                <button type="button" class="theme-btn" data-theme-id="oled-matrix" onclick="setThemeFromSettings('oled-matrix')">🟢 OLED Emerald</button>
+                <button type="button" class="theme-btn" data-theme-id="oled-rose" onclick="setThemeFromSettings('oled-rose')">🌹 OLED Rose</button>
               </div>
             </div>
 
@@ -1257,18 +1278,32 @@
                   <optgroup label="Базовые">
                     <option value="light">☀️ Светлая</option>
                     <option value="dark">🌙 Тёмная</option>
+                  </optgroup>
+                  <optgroup label="Особые (светлые)">
                     <option value="forest">🌿 Лесная</option>
-                    <option value="sunset">🌅 Закат</option>
+                    <option value="lemon">🍋 Лимон</option>
                     <option value="ocean">🌊 Океан</option>
-                  </optgroup>
-                  <optgroup label="Особые">
                     <option value="hedgehog">🦔 Ежики</option>
-                    <option value="southpark">🎿 Южный парк</option>
-                    <option value="anime">🌸 Аниме</option>
+                    <option value="southpark">🎿 Южный</option>
+                    <option value="anime">🌸 Сакура</option>
+                    <option value="lavender">💜 Лаванда</option>
+                    <option value="autumn">🍁 Осень</option>
                   </optgroup>
-                  <optgroup label="OLED (чёрный фон)">
+                  <optgroup label="Особые (тёмные)">
+                    <option value="forest-dark">🌿 Лесная (тёмная)</option>
+                    <option value="lemon-dark">🍋 Лимон (тёмная)</option>
+                    <option value="ocean-dark">🌊 Океан (тёмная)</option>
+                    <option value="hedgehog-dark">🦔 Ежики (тёмная)</option>
+                    <option value="southpark-dark">🎿 Южный (тёмная)</option>
+                    <option value="anime-dark">🌸 Сакура (тёмная)</option>
+                    <option value="lavender-dark">💜 Лаванда (тёмная)</option>
+                    <option value="autumn-dark">🍁 Осень (тёмная)</option>
+                  </optgroup>
+                  <optgroup label="OLED">
                     <option value="oled">🌑 OLED Deep</option>
                     <option value="oled-warm">🔥 OLED Warm</option>
+                    <option value="oled-matrix">🟢 OLED Emerald</option>
+                    <option value="oled-rose">🌹 OLED Rose</option>
                   </optgroup>
                 </select>
                 <button class="btn btn-outline-primary" type="button" onclick="applyBaseThemeFromSelect()">Применить</button>
@@ -1366,7 +1401,7 @@
               </div>
             </div>
 
-            <div class="settings-group pt-0">
+            <div class="settings-group">
               <div class="settings-group-title">📤 Экспорт</div>
               <button class="btn btn-outline-primary w-100 fw-bold mb-2" onclick="downloadICS()">
                 📅 Скачать расписание (.ics)

@@ -26,8 +26,9 @@ function _computeDueDate(dates, k, total) {
 async function openLabItemsModal(subjectKey) {
     const group = (document.getElementById('groupSelect')?.value || '').trim();
     if (!group) return;
-    if (!cachedLabs[subjectKey] || cachedLabs[subjectKey].total === 0) {
-        alert('У этого предмета нет лаб в расписании.');
+    const hasSavedLabs = Boolean(cachedLabs && cachedLabs[subjectKey] && cachedLabs[subjectKey].total > 0);
+    if (!hasSavedLabs && _datesForSubject(subjectKey).length === 0) {
+        alert('У этого предмета нет пар ЛЗ/ПЗ в расписании.');
         return;
     }
 

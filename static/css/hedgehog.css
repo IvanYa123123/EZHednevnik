@@ -39,15 +39,15 @@
   --hh-shadow:      rgba(20, 60, 30, 0.32);
 }
 
-/* --- Закат --- */
-:root[data-theme="sunset"] {
-  --hh-body:        #f6c89a;
-  --hh-body-shade:  #d99d6e;
-  --hh-quills:      #c14a1a;
-  --hh-quills-dark: #8a2e08;
-  --hh-blush:       #f08888;
-  --hh-stroke:      #4a1a08;
-  --hh-shadow:      rgba(90, 30, 10, 0.32);
+/* --- Лимон --- */
+:root[data-theme="lemon"] {
+  --hh-body:        #fef08a;
+  --hh-body-shade:  #e5cc53;
+  --hh-quills:      #9a7b0f;
+  --hh-quills-dark: #634e06;
+  --hh-blush:       #f59e7a;
+  --hh-stroke:      #3f3305;
+  --hh-shadow:      rgba(113, 63, 18, 0.24);
 }
 
 /* --- Океан --- */
@@ -99,6 +99,141 @@
   --hh-dark:        #0a0806;
   --hh-stroke:      #b09068;
   --hh-shadow:      rgba(0, 0, 0, 0.90);
+}
+
+/* --- Лаванда --- */
+:root[data-theme="lavender"] {
+  --hh-body:        #f0e8ff;
+  --hh-body-shade:  #d8c8f2;
+  --hh-quills:      #6b4e9e;
+  --hh-quills-dark: #452e6e;
+  --hh-blush:       #f5a4d2;
+  --hh-stroke:      #321b56;
+  --hh-shadow:      rgba(124, 58, 237, 0.25);
+}
+
+/* --- Осень --- */
+:root[data-theme="autumn"] {
+  --hh-body:        #f8ddb2;
+  --hh-body-shade:  #dca974;
+  --hh-quills:      #a84a18;
+  --hh-quills-dark: #6e2a0a;
+  --hh-blush:       #f29b7e;
+  --hh-stroke:      #3b1d0c;
+  --hh-shadow:      rgba(124, 45, 18, 0.28);
+}
+
+/* --- OLED Emerald --- */
+:root[data-theme="oled-matrix"] {
+  --hh-body:        #d2f4e2;
+  --hh-body-shade:  #9ad9ba;
+  --hh-quills:      #115e3e;
+  --hh-quills-dark: #073322;
+  --hh-dark:        #000000;
+  --hh-blush:       #6ee7b7;
+  --hh-stroke:      #10b981;
+  --hh-shadow:      rgba(16, 185, 129, 0.35);
+}
+
+/* --- OLED Rose --- */
+:root[data-theme="oled-rose"] {
+  --hh-body:        #ffe1e6;
+  --hh-body-shade:  #f5b5c2;
+  --hh-quills:      #881337;
+  --hh-quills-dark: #4c0519;
+  --hh-dark:        #000000;
+  --hh-blush:       #fb7185;
+  --hh-stroke:      #fda4af;
+  --hh-shadow:      rgba(251, 113, 133, 0.35);
+}
+
+/* --- Особые тёмные --- */
+:root[data-theme="forest-dark"] {
+  --hh-body:        #c4e2cf;
+  --hh-body-shade:  #97c2a7;
+  --hh-quills:      #1f5e3e;
+  --hh-quills-dark: #0f3823;
+  --hh-dark:        #09140f;
+  --hh-blush:       #86efac;
+  --hh-stroke:      #34d399;
+  --hh-shadow:      rgba(52, 211, 153, 0.28);
+}
+
+:root[data-theme="lemon-dark"] {
+  --hh-body:        #f5ea9e;
+  --hh-body-shade:  #cfc06b;
+  --hh-quills:      #7a6310;
+  --hh-quills-dark: #4d3d07;
+  --hh-dark:        #16150b;
+  --hh-blush:       #fca5a5;
+  --hh-stroke:      #facc15;
+  --hh-shadow:      rgba(250, 204, 21, 0.26);
+}
+
+:root[data-theme="ocean-dark"] {
+  --hh-body:        #c8e9f0;
+  --hh-body-shade:  #98c7d4;
+  --hh-quills:      #155e75;
+  --hh-quills-dark: #0c3b4a;
+  --hh-dark:        #061419;
+  --hh-blush:       #67e8f9;
+  --hh-stroke:      #22d3ee;
+  --hh-shadow:      rgba(34, 211, 238, 0.28);
+}
+
+:root[data-theme="hedgehog-dark"] {
+  --hh-body:        #e6cfa8;
+  --hh-body-shade:  #c2a47a;
+  --hh-quills:      #6e4726;
+  --hh-quills-dark: #422814;
+  --hh-dark:        #120d09;
+  --hh-blush:       #e89a8c;
+  --hh-stroke:      #d99b62;
+  --hh-shadow:      rgba(217, 155, 98, 0.28);
+}
+
+:root[data-theme="southpark-dark"] {
+  --hh-body:        #e5eaf2;
+  --hh-body-shade:  #bcc7d6;
+  --hh-quills:      #7f2d36;
+  --hh-quills-dark: #4f1a20;
+  --hh-dark:        #0f141d;
+  --hh-blush:       #fca5a5;
+  --hh-stroke:      #f87171;
+  --hh-shadow:      rgba(248, 113, 113, 0.28);
+}
+
+:root[data-theme="anime-dark"] {
+  --hh-body:        #f7d9e8;
+  --hh-body-shade:  #d9a9c2;
+  --hh-quills:      #8c3362;
+  --hh-quills-dark: #571d3c;
+  --hh-dark:        #180d17;
+  --hh-blush:       #f9a8d4;
+  --hh-stroke:      #f472b6;
+  --hh-shadow:      rgba(244, 114, 182, 0.28);
+}
+
+:root[data-theme="lavender-dark"] {
+  --hh-body:        #dfd6fa;
+  --hh-body-shade:  #b8a8e8;
+  --hh-quills:      #543b94;
+  --hh-quills-dark: #342261;
+  --hh-dark:        #120e20;
+  --hh-blush:       #f0abfc;
+  --hh-stroke:      #a78bfa;
+  --hh-shadow:      rgba(167, 139, 250, 0.28);
+}
+
+:root[data-theme="autumn-dark"] {
+  --hh-body:        #f2cda6;
+  --hh-body-shade:  #cca075;
+  --hh-quills:      #9a4319;
+  --hh-quills-dark: #5f260c;
+  --hh-dark:        #160e09;
+  --hh-blush:       #fdba74;
+  --hh-stroke:      #fb923c;
+  --hh-shadow:      rgba(251, 146, 60, 0.28);
 }
 
 /* ============================================================

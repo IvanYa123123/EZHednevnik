@@ -729,7 +729,7 @@ function applyBaseThemeAsCustom(baseThemeId, baseThemeLabel) {
     });
 
     root.setAttribute('data-theme', baseThemeId);
-    root.setAttribute('data-bs-theme', ['dark', 'oled', 'oled-warm'].includes(baseThemeId) ? 'dark' : 'light');
+    root.setAttribute('data-bs-theme', (typeof isDarkThemeId === 'function' ? isDarkThemeId(baseThemeId) : (['dark', 'oled', 'oled-warm', 'oled-matrix', 'oled-rose'].includes(baseThemeId) || (typeof baseThemeId === 'string' && baseThemeId.endsWith('-dark')))) ? 'dark' : 'light');
 
     const computed = getComputedStyle(root);
     const newColors = {};
