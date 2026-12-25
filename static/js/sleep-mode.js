@@ -154,6 +154,8 @@
     let glowCtx = null;
     let headerGlowCanvas = null;
     let headerGlowCtx = null;
+    let modalGlowCanvas = null;
+    let modalGlowCtx = null;
     let glowHeaderRect = null;
     let glowRects = [];
     let glowRectsAt = 0;
@@ -277,10 +279,11 @@
     }
 
     function ensureGlowCanvas() {
-        if (glowCanvas && headerGlowCanvas) return glowCanvas;
+        if (glowCanvas && headerGlowCanvas && modalGlowCanvas) return glowCanvas;
         if (!stage) return null;
-        // Монтируем канвасы прямо в document.body (вне .sleep-stage с z-index: 2147483647),
-        // чтобы подсветка граней оставалась под модалками (#settingsModal / #moodleModal / #appLockOverlay).
+        // Монтируем канвасы прямо в document.body (вне .sleep-stage),
+        // чтобы подсветка карточек и шапки оставалась под затемнением,
+        // а отдельный слой modalGlowCanvas (z-index: 2020) подсвечивал грани открытого переднего окна.
         if (!glowCanvas) {
             const c = document.createElement('canvas');
             c.className = 'hh-firefly-glow-canvas';
@@ -294,6 +297,13 @@
             headerGlowCtx = typeof hc.getContext === 'function' ? hc.getContext('2d') : null;
             document.body.appendChild(hc);
             headerGlowCanvas = hc;
+        }
+        if (!modalGlowCanvas) {
+            const mc = document.createElement('canvas');
+            mc.className = 'hh-firefly-glow-canvas-modal';
+            modalGlowCtx = typeof mc.getContext === 'function' ? mc.getContext('2d') : null;
+            document.body.appendChild(mc);
+            modalGlowCanvas = mc;
         }
         glowCanvasW = 0;
         glowCanvasH = 0;
@@ -311,10 +321,13 @@
         }
         if (glowCanvas && glowCanvas.parentElement) glowCanvas.parentElement.removeChild(glowCanvas);
         if (headerGlowCanvas && headerGlowCanvas.parentElement) headerGlowCanvas.parentElement.removeChild(headerGlowCanvas);
+        if (modalGlowCanvas && modalGlowCanvas.parentElement) modalGlowCanvas.parentElement.removeChild(modalGlowCanvas);
         glowCanvas = null;
         glowCtx = null;
         headerGlowCanvas = null;
         headerGlowCtx = null;
+        modalGlowCanvas = null;
+        modalGlowCtx = null;
         glowHeaderRect = null;
         glowRects = [];
         glowRectsAt = 0;
@@ -582,10 +595,42 @@
         return { l: hr.left, t: hr.top, r: hr.right, b: hr.bottom, w: hr.width, h: hr.height, rad };
     }
 
+    function _readTopModalRect() {
+        if (typeof document.querySelectorAll !== 'function') return null;
+        const modals = document.querySelectorAll('.modal.show');
+        if (!modals || !modals.length) return null;
+        let topEl = null;
+        let topZ = -1;
+        for (let i = 0; i < modals.length; i++) {
+            const m = modals[i];
+            if (!m || m.offsetParent === null) continue;
+            let z = 0;
+            try {
+                const parsed = parseInt(window.getComputedStyle(m).zIndex, 10);
+                if (!isNaN(parsed)) z = parsed;
+            } catch (e) {}
+            if (!topEl || z >= topZ) {
+                topEl = m;
+                topZ = z;
+            }
+        }
+        if (!topEl) return null;
+        const content = topEl.querySelector('.modal-content') || topEl.querySelector('.modal-dialog') || topEl;
+        if (!content || typeof content.getBoundingClientRect !== 'function') return null;
+        const mr = content.getBoundingClientRect();
+        if (mr.width <= 0 || mr.height <= 0) return null;
+        let rad = 12;
+        try {
+            const br = parseFloat(window.getComputedStyle(content).borderRadius);
+            if (!isNaN(br) && br >= 0) rad = br;
+        } catch (e) {}
+        return { l: mr.left, t: mr.top, r: mr.right, b: mr.bottom, w: mr.width, h: mr.height, rad };
+    }
+
     function renderFireflyBorderGlow(lights, ts) {
-        const modalBlocked = typeof document.querySelector === 'function'
-            && !!document.querySelector('.modal.show, #appLockOverlay');
-        if (!lights.length || modalBlocked) {
+        const lockBlocked = typeof document.querySelector === 'function'
+            && !!document.querySelector('#appLockOverlay');
+        if (!lights.length || lockBlocked) {
             if (!lastGlowBlocked) {
                 clearAllFireflyGlows();
                 lastGlowBlocked = true;
@@ -605,10 +650,14 @@
         const dpr = Math.min(window.devicePixelRatio || 1, 2);
         const sx = window.scrollX || 0;
         const sy = window.scrollY || 0;
+        const modalRect = _readTopModalRect();
 
         // Квантуем координаты с шагом 0.5px: если светлячки не сдвинулись и
-        // геометрия/прокрутка не менялись, пропускаем перерисовку обоих canvas.
+        // геометрия/прокрутка не менялись, пропускаем перерисовку canvas.
         let sig = `${vw}|${vh}|${dpr}|${Math.round(sx)}|${Math.round(sy)}`;
+        if (modalRect) {
+            sig += `|M${Math.round(modalRect.l)},${Math.round(modalRect.t)},${Math.round(modalRect.w)},${Math.round(modalRect.h)}`;
+        }
         for (let i = 0; i < lights.length; i++) {
             sig += `|${Math.round(lights[i].fx * 2)},${Math.round(lights[i].fy * 2)}`;
         }
@@ -635,6 +684,12 @@
                 headerGlowCanvas.style.width = vw + 'px';
                 headerGlowCanvas.style.height = vh + 'px';
             }
+            if (modalGlowCanvas) {
+                modalGlowCanvas.width = canvas.width;
+                modalGlowCanvas.height = canvas.height;
+                modalGlowCanvas.style.width = vw + 'px';
+                modalGlowCanvas.style.height = vh + 'px';
+            }
             glowCacheDirty = true;
         }
 
@@ -650,6 +705,12 @@
         if (hctx) {
             hctx.setTransform(dpr, 0, 0, dpr, 0, 0);
             hctx.clearRect(0, 0, vw, vh);
+        }
+
+        const mctx = modalGlowCtx;
+        if (mctx) {
+            mctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            mctx.clearRect(0, 0, vw, vh);
         }
 
         const R = FIREFLY_GLOW_RADIUS;
@@ -731,6 +792,30 @@
                 hctx.stroke();
             }
         }
+
+        // Подсвечиваем грани открытого переднего окна (поверх затемнения backdrop).
+        if (mctx && modalRect) {
+            mctx.lineWidth = 2.4;
+            for (let i = 0; i < lights.length; i++) {
+                const { fx, fy } = lights[i];
+                const vx = fx - sx;
+                const vy = fy - sy;
+                if (vx + R < modalRect.l || vx - R > modalRect.r || vy + R < modalRect.t || vy - R > modalRect.b) continue;
+                const mgrad = mctx.createRadialGradient(vx, vy, 0, vx, vy, R);
+                mgrad.addColorStop(0, 'rgba(254, 240, 138, 0.96)');
+                mgrad.addColorStop(0.45, 'rgba(253, 224, 71, 0.58)');
+                mgrad.addColorStop(0.76, 'rgba(250, 204, 21, 0)');
+                mgrad.addColorStop(1, 'rgba(250, 204, 21, 0)');
+                mctx.strokeStyle = mgrad;
+                mctx.beginPath();
+                if (typeof mctx.roundRect === 'function') {
+                    mctx.roundRect(modalRect.l, modalRect.t, modalRect.w, modalRect.h, modalRect.rad);
+                } else {
+                    mctx.rect(modalRect.l, modalRect.t, modalRect.w, modalRect.h);
+                }
+                mctx.stroke();
+            }
+        }
     }
 
     function clearAllFireflyGlows() {
@@ -741,6 +826,10 @@
         if (headerGlowCtx && glowCanvasW > 0 && glowCanvasH > 0 && headerGlowCanvas) {
             headerGlowCtx.setTransform(1, 0, 0, 1, 0, 0);
             headerGlowCtx.clearRect(0, 0, headerGlowCanvas.width, headerGlowCanvas.height);
+        }
+        if (modalGlowCtx && glowCanvasW > 0 && glowCanvasH > 0 && modalGlowCanvas) {
+            modalGlowCtx.setTransform(1, 0, 0, 1, 0, 0);
+            modalGlowCtx.clearRect(0, 0, modalGlowCanvas.width, modalGlowCanvas.height);
         }
     }
 

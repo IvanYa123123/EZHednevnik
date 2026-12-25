@@ -9,6 +9,7 @@ import os
 import sys
 import tempfile
 import unittest
+from unittest import mock
 from datetime import date, datetime
 from pathlib import Path
 
@@ -243,7 +244,9 @@ class AttendanceAutoMarkTests(unittest.TestCase):
             def get(self, url, timeout=0):
                 raise OSError('network down')
 
-        self.assertIsNone(_session_is_authenticated(BrokenSession()))
+        tmp_log = os.path.join(_TEST_LOG_DIR.name, 'moodle_errors.log')
+        with mock.patch.object(moodle_pro, 'ERROR_LOG_FILE', tmp_log):
+            self.assertIsNone(_session_is_authenticated(BrokenSession()))
 
     def test_no_present_option_means_unavailable_and_no_post(self):
         class Resp:

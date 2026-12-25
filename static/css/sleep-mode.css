@@ -27,8 +27,10 @@ body.cursor-hidden * {
     z-index: 2147483647;
 }
 
-/* Когда открыто окно Pro-режима — спящий режим и подсветка светлячков остаются позади окна */
-body:has(#moodleModal.show) .sleep-stage,
+/* Когда открыто любое переднее окно — ёжики остаются позади и затемняются вместе с фоном */
+body:has(.modal.show) .sleep-stage,
+body:has(#appLockOverlay) .sleep-stage,
+body.modal-open .sleep-stage,
 body.moodle-modal-open .sleep-stage {
     z-index: 1990;
 }
@@ -822,6 +824,16 @@ body.moodle-modal-open .sleep-stage {
     height: 100vh;
     pointer-events: none;
     z-index: 1061;
+}
+
+.hh-firefly-glow-canvas-modal {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100vw;
+    height: 100vh;
+    pointer-events: none;
+    z-index: 2020;
 }
 
 /* ============================================================

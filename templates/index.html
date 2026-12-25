@@ -216,8 +216,9 @@
                                 <div id="friendsLoader" class="spinner-border spinner-border-sm text-primary ms-2" role="status" style="display: none;"></div>
                                 <ul class="dropdown-menu shadow-sm border-0" id="friendTogglesDropdown" style="min-width: 250px;"></ul>
                             </div>
-                            <div class="ms-auto d-flex gap-1">
+                            <div class="ms-auto d-flex gap-1 align-items-center">
                                 <button class="btn btn-sm btn-outline-secondary fw-bold header-icon-btn" onclick="rotateFriendsRight()" title="Прокрутить: последний → в начало">⇅</button>
+                                <button type="button" class="widget-close-btn ms-1" onclick="hideWidget('friendsSection', 'settingsToggleFriendsSection')" title="Скрыть">✕</button>
                             </div>
                         </div>
                         <div class="friends-list-wrapper">
@@ -240,8 +241,9 @@
                                 <div id="teachersLoader" class="spinner-border spinner-border-sm text-primary ms-2" role="status" style="display: none;"></div>
                                 <ul class="dropdown-menu shadow-sm border-0" id="teacherTogglesDropdown" style="min-width: 250px;"></ul>
                             </div>
-                            <div class="ms-auto d-flex gap-1">
+                            <div class="ms-auto d-flex gap-1 align-items-center">
                                 <button class="btn btn-sm btn-outline-secondary fw-bold header-icon-btn" onclick="rotateTeachersRight()" title="Прокрутить: последний → в начало">⇅</button>
+                                <button type="button" class="widget-close-btn ms-1" onclick="hideWidget('teachersSection', 'settingsToggleTeachersSection')" title="Скрыть">✕</button>
                             </div>
                         </div>
                         <div class="friends-list-wrapper" id="teachersListWrapper">
@@ -265,6 +267,7 @@
                             </div>
                             <div class="ms-auto d-flex gap-1 align-items-center">
                                 <button class="btn btn-sm btn-outline-secondary fw-bold" onclick="refreshRoomSchedules()" title="Обновить расписание аудиторий">↻</button>
+                                <button type="button" class="widget-close-btn ms-1" onclick="hideWidget('roomSection', 'settingsToggleWidgetRoom')" title="Скрыть">✕</button>
                             </div>
                         </div>
                         <div class="friends-list-wrapper" id="roomsListWrapper">
@@ -1067,7 +1070,7 @@
             <div class="settings-group" id="autostartSettingsRow" style="display: none;">
               <div class="settings-group-title">🖥 Приложение</div>
               <label class="settings-row" for="settingsToggleAutostart">
-                <span class="settings-row-label">Запускать при входе в Windows</span>
+                <span class="settings-row-label">Запускать при включении</span>
                 <input class="form-check-input" type="checkbox" id="settingsToggleAutostart" onchange="toggleAutostart(this)">
               </label>
               <div id="autostartHint" class="settings-hint-box" style="display: none;"></div>
@@ -1096,6 +1099,10 @@
               <label class="settings-row" for="settingsToggleTeachersSection">
                 <span class="settings-row-label" data-widget-hint="Показывает расписание отслеживаемых преподавателей, чтобы удобно находить, когда и где их застать.">Преподаватели</span>
                 <input class="form-check-input" type="checkbox" id="settingsToggleTeachersSection" onchange="saveSettingsFromUI()">
+              </label>
+              <label class="settings-row room-setting-row" for="settingsToggleWidgetRoom">
+                <span class="settings-row-label" data-widget-hint="Показывает расписание выбранных аудиторий: какие пары проходят и какие слоты свободны.">Аудитории</span>
+                <input class="form-check-input" type="checkbox" id="settingsToggleWidgetRoom" onchange="saveSettingsFromUI()">
               </label>
             </div>
 
@@ -1136,12 +1143,6 @@
                   <label class="settings-row px-2 m-0" for="settingsToggleWidgetWeather">
                     <span class="settings-row-label" data-widget-hint="Актуальная погода и подробный прогноз на выбранный город с автообновлением.">Погода</span>
                     <input class="form-check-input" type="checkbox" id="settingsToggleWidgetWeather" onchange="saveSettingsFromUI()">
-                  </label>
-                </div>
-                <div class="col-6 room-setting-row">
-                  <label class="settings-row px-2 m-0" for="settingsToggleWidgetRoom">
-                    <span class="settings-row-label" data-widget-hint="Просмотр расписания конкретной аудитории: какие пары проходят и какие слоты свободны.">Аудитория</span>
-                    <input class="form-check-input" type="checkbox" id="settingsToggleWidgetRoom" onchange="saveSettingsFromUI()">
                   </label>
                 </div>
                 <div class="col-6 teacher-setting-row">

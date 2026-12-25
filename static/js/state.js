@@ -51,7 +51,7 @@ let customScheduleItems = [];
 
 let showTeacher  = _safeStorageGet('showTeacher')  !== 'false';
 let showLocation = _safeStorageGet('showLocation') !== 'false';
-let expandPairsMode = _safeStorageGet('expandPairsMode') === 'true';
+let expandPairsMode = _safeStorageGet('expandPairsMode') !== 'false';
 let hideSunday = _safeStorageGet('hideSunday') === 'true';
 
 let showStatus = _safeStorageGet('showStatus') !== 'false';
@@ -296,6 +296,8 @@ function hideWidget(widgetId, toggleId) {
     else if (toggleId === 'settingsToggleWidgetPacing') { showWidgetPacing = false; localStorage.setItem('showWidgetPacing', 'false'); }
     else if (toggleId === 'settingsToggleWidgetWeather') { showWidgetWeather = false; localStorage.setItem('showWidgetWeather', 'false'); }
     else if (toggleId === 'settingsToggleWidgetRoom') { showWidgetRoom = false; localStorage.setItem('showWidgetRoom', 'false'); }
+    else if (toggleId === 'settingsToggleFriendsSection') { showFriendsSection = false; localStorage.setItem('showFriendsSection', 'false'); }
+    else if (toggleId === 'settingsToggleTeachersSection') { showTeachersSection = false; localStorage.setItem('showTeachersSection', 'false'); }
     else if (toggleId === 'settingsToggleWidgetTeachingLoad') { showWidgetTeachingLoad = false; localStorage.setItem('showWidgetTeachingLoad', 'false'); }
     else if (toggleId === 'settingsToggleWidgetRoomOccupancy') { showWidgetRoomOccupancy = false; localStorage.setItem('showWidgetRoomOccupancy', 'false'); }
     else if (toggleId && toggleId.startsWith('settingsToggleWidgetNotes')) {
@@ -311,7 +313,11 @@ function hideWidget(widgetId, toggleId) {
     if (checkbox) checkbox.checked = false;
 
     if (typeof renderNotesToggleRow === 'function') renderNotesToggleRow();
+    if (typeof applyFriendsTeachersVisibility === 'function') applyFriendsTeachersVisibility();
     if (typeof applyWidgetVisibility === 'function') applyWidgetVisibility();
+    if (typeof _syncFriendsTeachersZone === 'function') {
+        try { _syncFriendsTeachersZone(); } catch (e) {}
+    }
 }
 
 // ============================================================
