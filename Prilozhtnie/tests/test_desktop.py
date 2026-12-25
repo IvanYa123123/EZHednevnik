@@ -522,6 +522,117 @@ class ShellIntegrationTests(unittest.TestCase):
             self.assertEqual(kw2["maximized"], False)
             self.assertTrue(api2.is_fullscreen())
 
+    def test_desktop_host_unloads_ui_child_to_tray_and_respawns(self):
+        import threading
+        import time
+        from blueprints import app_lock
+
+        spawned = []
+
+        class _FakeProc:
+            def __init__(self, pid):
+                self.pid = pid
+                self._done = threading.Event()
+                self._rc = None
+                self.terminated = False
+
+            def poll(self):
+                return self._rc
+
+            def wait(self, timeout=None):
+                self._done.wait(timeout=timeout)
+                return self._rc if self._rc is not None else 0
+
+            def finish(self, rc=0):
+                self._rc = rc
+                self._done.set()
+
+            def terminate(self):
+                self.terminated = True
+                self.finish(0)
+
+            def kill(self):
+                self.terminated = True
+                self.finish(-9)
+
+        def fake_popen(cmd, **kwargs):
+            p = _FakeProc(1000 + len(spawned))
+            spawned.append((cmd, kwargs, p))
+            return p
+
+        host = desktop._DesktopHost(
+            "http://127.0.0.1:5000",
+            storage_path="data/webview",
+            popen_fn=fake_popen,
+        )
+        host.tray = mock.Mock()
+
+        # Первый запуск спавнит UI-процесс с --ui-window и --parent-pid
+        self.assertTrue(host.open_or_focus_ui())
+        self.assertEqual(len(spawned), 1)
+        cmd0, kw0, proc0 = spawned[0]
+        self.assertIn("--ui-window", cmd0)
+        self.assertIn("http://127.0.0.1:5000", cmd0)
+        self.assertIn("--parent-pid", cmd0)
+        self.assertNotIn("_MEIPASS2", kw0.get("env", {}))
+
+        # Повторный вызов пока окно живо НЕ спавнит второй процесс
+        with mock.patch.object(desktop, "_focus_pid_window") as focus_mock:
+            self.assertTrue(host.open_or_focus_ui())
+            self.assertEqual(len(spawned), 1)
+
+        # Закрытие окна крестиком (rc=0) выгружает WebView2, сбрасывает сессию и оставляет host живым
+        with mock.patch.object(app_lock, "revoke_all_sessions") as revoke_mock, \
+             mock.patch.object(desktop, "_trim_working_set") as trim_mock:
+            proc0.finish(0)
+            for _ in range(30):
+                if host._ui_proc is None:
+                    break
+                time.sleep(0.02)
+            self.assertIsNone(host._ui_proc)
+            self.assertFalse(host._exiting.is_set())
+            revoke_mock.assert_called_once()
+            trim_mock.assert_called_once()
+
+        # Клик «Открыть» в трее пересоздаёт UI-процесс
+        self.assertTrue(host.open_or_focus_ui())
+        self.assertEqual(len(spawned), 2)
+        proc1 = spawned[1][2]
+
+        # Код UI_EXIT_QUIT (42) завершает сам host-процесс
+        proc1.finish(desktop.UI_EXIT_QUIT)
+        self.assertTrue(host._exiting.wait(timeout=1.5))
+        host.tray.stop.assert_called_once()
+
+    def test_child_window_api_hide_to_tray_destroys_window(self):
+        api = desktop._WindowApi()
+        win = mock.Mock()
+        api._window = win
+        api._child_mode = True
+        self.assertTrue(api.hide_to_tray())
+        self.assertEqual(api._exit_code, 0)
+        win.destroy.assert_called_once()
+        api.exit_app()
+        self.assertEqual(api._exit_code, desktop.UI_EXIT_QUIT)
+        self.assertEqual(win.destroy.call_count, 2)
+
+    def test_webview2_slim_flags_merge_with_user_args(self):
+        env = {}
+        res = desktop._apply_webview2_slim_flags(env)
+        self.assertIn("--disable-extensions", res)
+        self.assertIn("--disable-background-networking", res)
+        self.assertIn("--disable-features=", res)
+        self.assertIn("Translate", res)
+
+        # Существующие флаги пользователя не затираются и не дублируются
+        env2 = {"WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS": "--proxy-server=http://127.0.0.1:8080 --disable-features=CustomFeat,Translate"}
+        res2 = desktop._apply_webview2_slim_flags(env2)
+        self.assertIn("--proxy-server=http://127.0.0.1:8080", res2)
+        self.assertEqual(res2.count("--disable-features="), 1)
+        self.assertIn("CustomFeat", res2)
+        self.assertEqual(res2.count("Translate"), 1)
+        self.assertIn("OptimizationHints", res2)
+
 
 if __name__ == "__main__":
     unittest.main()

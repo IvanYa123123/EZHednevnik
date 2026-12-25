@@ -13,19 +13,34 @@ import re
 from html import unescape
 from datetime import datetime
 
-try:
-    from bs4 import BeautifulSoup
-    _HAS_BS4 = True
-except ImportError:
-    BeautifulSoup = None
-    _HAS_BS4 = False
+BeautifulSoup = None
+_HAS_BS4 = None
+
+
+def _get_bs4():
+    """Ленивый импорт BeautifulSoup: не нагружает память при старте приложения."""
+    global BeautifulSoup, _HAS_BS4
+    if _HAS_BS4 is False:
+        return None
+    if BeautifulSoup is not None:
+        return BeautifulSoup
+    try:
+        from bs4 import BeautifulSoup as _BS4
+        BeautifulSoup = _BS4
+        _HAS_BS4 = True
+    except ImportError:
+        BeautifulSoup = None
+        _HAS_BS4 = False
+    return BeautifulSoup
+
 
 def _make_soup(html: str):
-    if not _HAS_BS4:
+    bs4_cls = _get_bs4()
+    if bs4_cls is None:
         return None
     for parser in ('lxml', 'html.parser'):
         try:
-            return BeautifulSoup(html, parser)
+            return bs4_cls(html, parser)
         except Exception:
             continue
     return None

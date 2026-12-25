@@ -14,12 +14,44 @@
 
     let _snowCanvas = null;
     let _snowCtx = null;
+    let _flakeSprite = null;
+    let _flakeSpriteDark = null;
     let _flakes = [];
     let _rafId = null;
     let _lastTs = 0;
+    let _lastDrawTs = 0;
+    const SNOW_MIN_FRAME_MS = 33; // ~30 FPS: плавный снегопад с минимальной нагрузкой на GPU/CPU
     let _countdownTimer = null;
     let _resizeBound = false;
     let _visBound = false;
+
+    function _getFlakeSprite(isDark) {
+        if (_flakeSprite && _flakeSpriteDark === isDark) return _flakeSprite;
+        if (typeof document === 'undefined' || !document.createElement) return null;
+        const size = 24;
+        const c = document.createElement('canvas');
+        c.width = size;
+        c.height = size;
+        const gctx = c.getContext ? c.getContext('2d') : null;
+        if (!gctx || !gctx.createRadialGradient) return null;
+        const half = size / 2;
+        const grad = gctx.createRadialGradient(half, half, 0.5, half, half, half);
+        if (isDark) {
+            grad.addColorStop(0, 'rgba(255, 255, 255, 1)');
+            grad.addColorStop(0.45, 'rgba(241, 245, 249, 0.85)');
+            grad.addColorStop(0.75, 'rgba(224, 242, 254, 0.25)');
+            grad.addColorStop(1, 'rgba(224, 242, 254, 0)');
+        } else {
+            grad.addColorStop(0, 'rgba(125, 211, 252, 0.95)');
+            grad.addColorStop(0.5, 'rgba(147, 197, 253, 0.55)');
+            grad.addColorStop(1, 'rgba(147, 197, 253, 0)');
+        }
+        gctx.fillStyle = grad;
+        gctx.fillRect(0, 0, size, size);
+        _flakeSprite = c;
+        _flakeSpriteDark = isDark;
+        return _flakeSprite;
+    }
 
     function isNewYearModeEnabled() {
         try {
@@ -113,16 +145,16 @@
 
     function _resizeSnowCanvas() {
         if (!_snowCanvas || !_snowCtx) return;
-        const dpr = Math.min(window.devicePixelRatio || 1, 2);
         const w = window.innerWidth || 1280;
         const h = window.innerHeight || 720;
-        _snowCanvas.width = Math.round(w * dpr);
-        _snowCanvas.height = Math.round(h * dpr);
+        // DPR=1: мягкие круглые снежинки визуально идентичны, но fill-rate на GPU в 4× ниже
+        _snowCanvas.width = Math.round(w);
+        _snowCanvas.height = Math.round(h);
         _snowCanvas.style.width = `${w}px`;
         _snowCanvas.style.height = `${h}px`;
-        _snowCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        if (_snowCtx.setTransform) _snowCtx.setTransform(1, 0, 0, 1, 0, 0);
 
-        const targetCount = Math.min(110, Math.max(45, Math.round((w * h) / 18000)));
+        const targetCount = Math.min(70, Math.max(30, Math.round((w * h) / 26000)));
         if (_flakes.length < targetCount) {
             while (_flakes.length < targetCount) _flakes.push(_createFlake(w, h, true));
         } else if (_flakes.length > targetCount) {
@@ -135,20 +167,25 @@
         if (!isNewYearModeEnabled() || !_snowCanvas || !_snowCtx) return;
         if (document.hidden) {
             _lastTs = 0;
+            _lastDrawTs = 0;
             return;
         }
-        const dt = _lastTs ? Math.min(0.05, Math.max(0.001, (ts - _lastTs) / 1000)) : 0.016;
+        if (_lastDrawTs && ts - _lastDrawTs < SNOW_MIN_FRAME_MS) {
+            _rafId = requestAnimationFrame(_snowTick);
+            return;
+        }
+        _lastDrawTs = ts;
+        const dt = _lastTs ? Math.min(0.08, Math.max(0.001, (ts - _lastTs) / 1000)) : 0.033;
         _lastTs = ts;
 
         const w = window.innerWidth || 1280;
         const h = window.innerHeight || 720;
         const dark = _isDarkSurface();
+        const sprite = _getFlakeSprite(dark);
         const t = ts / 1000;
 
         _snowCtx.clearRect(0, 0, w, h);
-        _snowCtx.fillStyle = dark ? '#f8fafc' : '#7dd3fc';
-        _snowCtx.shadowBlur = dark ? 4 : 2;
-        _snowCtx.shadowColor = dark ? 'rgba(224,242,254,0.65)' : 'rgba(56,189,248,0.45)';
+        if (!sprite) _snowCtx.fillStyle = dark ? '#f8fafc' : '#7dd3fc';
 
         for (let i = 0; i < _flakes.length; i++) {
             const f = _flakes[i];
@@ -162,12 +199,16 @@
             else if (f.x < -12) f.x = w + 12;
 
             _snowCtx.globalAlpha = dark ? f.alpha : Math.min(0.75, f.alpha * 0.9);
-            _snowCtx.beginPath();
-            _snowCtx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
-            _snowCtx.fill();
+            if (sprite && _snowCtx.drawImage) {
+                const d = f.r * 3.4;
+                _snowCtx.drawImage(sprite, f.x - d / 2, f.y - d / 2, d, d);
+            } else {
+                _snowCtx.beginPath();
+                _snowCtx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+                _snowCtx.fill();
+            }
         }
         _snowCtx.globalAlpha = 1;
-        _snowCtx.shadowBlur = 0;
         _rafId = requestAnimationFrame(_snowTick);
     }
 
@@ -212,11 +253,14 @@
             _rafId = null;
         }
         _lastTs = 0;
+        _lastDrawTs = 0;
         if (_snowCanvas && _snowCanvas.parentNode) {
             _snowCanvas.parentNode.removeChild(_snowCanvas);
         }
         _snowCanvas = null;
         _snowCtx = null;
+        _flakeSprite = null;
+        _flakeSpriteDark = null;
         _flakes = [];
     }
 
@@ -232,10 +276,21 @@
         'ny-snowman-beanie-blue',
     ];
     let _snowmanRefreshTimer = null;
+    let _snowmanLayout = [];
+    let _lastLayoutW = 0;
+    let _lastLayoutH = 0;
 
-    function _clearSnowmen() {
+    function _clearSnowmen(includeModal = true) {
         if (typeof document === 'undefined' || !document.querySelectorAll) return;
-        document.querySelectorAll('.new-year-snowman').forEach((el) => {
+        const selector = includeModal ? '.new-year-snowman' : '.new-year-snowman:not(.ny-snowman-modal)';
+        document.querySelectorAll(selector).forEach((el) => {
+            if (el.parentNode) el.parentNode.removeChild(el);
+        });
+    }
+
+    function _removeModalSnowman() {
+        if (typeof document === 'undefined' || !document.querySelectorAll) return;
+        document.querySelectorAll('.new-year-snowman.ny-snowman-modal').forEach((el) => {
             if (el.parentNode) el.parentNode.removeChild(el);
         });
     }
@@ -255,34 +310,81 @@
         );
     }
 
-    function _getSnowmanHosts() {
+    function _getTopVisibleWidget() {
+        if (typeof document === 'undefined' || !document.querySelectorAll) return null;
+        const widgets = Array.from(document.querySelectorAll('.widget-card')).filter(_isVisibleEl);
+        if (!widgets.length) return null;
+        widgets.sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top);
+        return widgets[0];
+    }
+
+    function _getBackgroundSnowmanHosts() {
         if (typeof document === 'undefined' || !document.querySelectorAll) return [];
         const hosts = [];
         // Никогда не ставим снеговиков на .controls-header (верхняя передняя панель) — они не помещаются.
-        document.querySelectorAll('.day-col').forEach((el) => {
-            if (_isVisibleEl(el)) hosts.push({ el, large: false });
+        document.querySelectorAll('.day-col').forEach((el, idx) => {
+            if (_isVisibleEl(el)) hosts.push({ key: `day-idx:${idx}`, el });
         });
         // Только самый верхний видимый виджет в правой колонке (свободное пространство сверху)
-        const widgets = Array.from(document.querySelectorAll('.widget-card')).filter(_isVisibleEl);
-        if (widgets.length) {
-            widgets.sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top);
-            hosts.push({ el: widgets[0], large: false });
+        const topWidget = _getTopVisibleWidget();
+        if (topWidget) {
+            hosts.push({ key: 'top-widget', el: topWidget });
         }
         ['friendsControlsPanel', 'teachersControlsPanel', 'roomControlsPanel'].forEach((id) => {
             const el = document.getElementById(id);
-            if (_isVisibleEl(el)) hosts.push({ el, large: false });
+            if (_isVisibleEl(el)) hosts.push({ key: `panel:${id}`, el });
         });
-        const settingsContent = document.querySelector('#settingsModal .modal-content');
-        if (_isVisibleEl(settingsContent)) {
-            hosts.push({ el: settingsContent, large: true });
-        }
         return hosts;
     }
 
+    function _resolveHostByKey(key) {
+        if (typeof document === 'undefined') return null;
+        if (key.startsWith('day-idx:')) {
+            const idx = parseInt(key.slice(8), 10);
+            const cols = document.querySelectorAll('.day-col');
+            return Number.isInteger(idx) && idx >= 0 && idx < cols.length ? cols[idx] : null;
+        }
+        if (key === 'top-widget') {
+            return _getTopVisibleWidget();
+        }
+        if (key.startsWith('panel:')) {
+            return document.getElementById(key.slice(6));
+        }
+        return null;
+    }
+
+    function _mountSnowmanEl(el, variant, localX, large, isModal) {
+        const span = document.createElement('span');
+        span.className = `new-year-snowman ${variant}${large ? ' ny-snowman-lg' : ''}${isModal ? ' ny-snowman-modal' : ''}`;
+        span.setAttribute('aria-hidden', 'true');
+        span.style.left = `${localX}px`;
+        el.appendChild(span);
+        return span;
+    }
+
+    function _ensureModalSnowman() {
+        if (!isNewYearModeEnabled() || typeof document === 'undefined') return;
+        const settingsContent = document.querySelector('#settingsModal .modal-content');
+        if (!_isVisibleEl(settingsContent)) return;
+        if (settingsContent.querySelector('.new-year-snowman.ny-snowman-modal')) return;
+        const rect = settingsContent.getBoundingClientRect();
+        const w = 30;
+        const minX = 12;
+        const maxX = Math.floor(rect.width - w - 12);
+        if (maxX <= minX) return;
+        const localX = minX + Math.floor(Math.random() * (maxX - minX + 1));
+        const variant = SNOWMAN_VARIANTS[Math.floor(Math.random() * SNOWMAN_VARIANTS.length)];
+        _mountSnowmanEl(settingsContent, variant, localX, true, true);
+    }
+
     function placeRandomSnowmen() {
-        _clearSnowmen();
-        if (!isNewYearModeEnabled()) return;
-        const hosts = _getSnowmanHosts();
+        _clearSnowmen(false);
+        _snowmanLayout = [];
+        if (!isNewYearModeEnabled()) {
+            _removeModalSnowman();
+            return;
+        }
+        const hosts = _getBackgroundSnowmanHosts();
         if (!hosts.length) return;
 
         // Перемешиваем кандидатов (Fisher–Yates) и выбираем часть элементов случайно
@@ -301,12 +403,12 @@
         let placed = 0;
 
         for (let h = 0; h < pool.length && placed < targetCount; h++) {
-            const { el, large } = pool[h];
+            const { key, el } = pool[h];
             if (el.closest && el.closest('.controls-header')) continue;
             const rect = el.getBoundingClientRect();
-            const w = large ? 30 : 26;
-            const hh = large ? 34 : 30;
-            const topOffset = large ? -31 : -27;
+            const w = 26;
+            const hh = 30;
+            const topOffset = -27;
             const minX = 10;
             const maxX = Math.floor(rect.width - w - 10);
             if (maxX <= minX) continue;
@@ -328,13 +430,47 @@
             }
             if (chosenX === null) continue;
 
-            const span = document.createElement('span');
             const variant = SNOWMAN_VARIANTS[Math.floor(Math.random() * SNOWMAN_VARIANTS.length)];
-            span.className = `new-year-snowman ${variant}${large ? ' ny-snowman-lg' : ''}`;
-            span.setAttribute('aria-hidden', 'true');
-            span.style.left = `${chosenX}px`;
-            el.appendChild(span);
+            _mountSnowmanEl(el, variant, chosenX, false, false);
+            _snowmanLayout.push({ key, variant, localX: chosenX });
             placed += 1;
+        }
+        _lastLayoutW = (typeof window !== 'undefined' && window.innerWidth) || 0;
+        _lastLayoutH = (typeof window !== 'undefined' && window.innerHeight) || 0;
+    }
+
+    function ensureNewYearSnowmen() {
+        if (!isNewYearModeEnabled()) {
+            _clearSnowmen(true);
+            _snowmanLayout = [];
+            return;
+        }
+        if (!_snowmanLayout.length) {
+            placeRandomSnowmen();
+            return;
+        }
+        let mountedCount = 0;
+        const w = 26;
+        const minX = 10;
+        for (let i = 0; i < _snowmanLayout.length; i++) {
+            const item = _snowmanLayout[i];
+            const el = _resolveHostByKey(item.key);
+            if (!_isVisibleEl(el)) continue;
+            if (el.closest && el.closest('.controls-header')) continue;
+            if (el.querySelector && el.querySelector('.new-year-snowman:not(.ny-snowman-modal)')) {
+                mountedCount += 1;
+                continue;
+            }
+            const rect = el.getBoundingClientRect();
+            const maxX = Math.floor(rect.width - w - 10);
+            if (maxX <= minX) continue;
+            const localX = Math.min(maxX, Math.max(minX, item.localX));
+            _mountSnowmanEl(el, item.variant, localX, false, false);
+            mountedCount += 1;
+        }
+        // Если сохранённые хосты больше не видны (например, скрыли все виджеты), пересобираем раскладку.
+        if (mountedCount === 0 && _getBackgroundSnowmanHosts().length > 0) {
+            placeRandomSnowmen();
         }
     }
 
@@ -362,9 +498,14 @@
             _startCountdown();
             _scheduleSnowmanRefresh();
         } else {
+            if (_snowmanRefreshTimer !== null) {
+                clearTimeout(_snowmanRefreshTimer);
+                _snowmanRefreshTimer = null;
+            }
             _stopSnow();
             _stopCountdown();
-            _clearSnowmen();
+            _clearSnowmen(true);
+            _snowmanLayout = [];
         }
         syncNewYearToggleUI();
     }
@@ -383,18 +524,23 @@
         });
         document.addEventListener('shown.bs.modal', (ev) => {
             if (ev && ev.target && ev.target.id === 'settingsModal' && isNewYearModeEnabled()) {
-                _scheduleSnowmanRefresh();
+                _ensureModalSnowman();
             }
         });
         document.addEventListener('hidden.bs.modal', (ev) => {
-            if (ev && ev.target && ev.target.id === 'settingsModal' && isNewYearModeEnabled()) {
-                _scheduleSnowmanRefresh();
+            if (ev && ev.target && ev.target.id === 'settingsModal') {
+                _removeModalSnowman();
             }
         });
     }
     if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
         window.addEventListener('resize', () => {
-            if (isNewYearModeEnabled()) _scheduleSnowmanRefresh();
+            if (!isNewYearModeEnabled()) return;
+            const w = window.innerWidth || 0;
+            const h = window.innerHeight || 0;
+            if (!_snowmanLayout.length || Math.abs(w - _lastLayoutW) > 40 || Math.abs(h - _lastLayoutH) > 40) {
+                _scheduleSnowmanRefresh();
+            }
         });
     }
 
@@ -406,5 +552,6 @@
         window.formatNewYearCountdown = formatNewYearCountdown;
         window.updateNewYearCountdown = updateNewYearCountdown;
         window.placeRandomSnowmen = placeRandomSnowmen;
+        window.ensureNewYearSnowmen = ensureNewYearSnowmen;
     }
 })();

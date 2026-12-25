@@ -1,6 +1,8 @@
 """Окно приложения на pywebview поверх локального Flask-сервера."""
+import argparse
 import os
 import shutil
+import subprocess
 import sys
 import threading
 import time
@@ -15,6 +17,9 @@ MIN_HEIGHT = 640
 BACKGROUND_COLOR = "#f8fafc"
 TRAY_NAME = "EzhDailyPlanner"
 MUTEX_NAME = "Local\\EzhDailyPlanner"
+SHOW_EVENT_NAME = "Local\\EzhDailyPlannerShow"
+UI_EXIT_QUIT = 42
+CREATE_NO_WINDOW = 0x08000000 if os.name == "nt" else 0
 ERROR_ALREADY_EXISTS = 183
 SW_MAXIMIZE = 3
 SW_RESTORE = 9
@@ -121,8 +126,108 @@ def _release_single_instance(handle):
         pass
 
 
+def _create_show_event():
+    """Создаёт именованное событие Windows для пробуждения окна из трея."""
+    if os.name != "nt":
+        return None
+    try:
+        import ctypes
+        from ctypes import wintypes
+        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        kernel32.CreateEventW.argtypes = [wintypes.LPVOID, wintypes.BOOL, wintypes.BOOL, wintypes.LPCWSTR]
+        kernel32.CreateEventW.restype = wintypes.HANDLE
+        return kernel32.CreateEventW(None, False, False, SHOW_EVENT_NAME) or None
+    except Exception:
+        return None
+
+
+def _signal_show_event():
+    if os.name != "nt":
+        return False
+    try:
+        import ctypes
+        from ctypes import wintypes
+        EVENT_MODIFY_STATE = 0x0002
+        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        kernel32.OpenEventW.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.LPCWSTR]
+        kernel32.OpenEventW.restype = wintypes.HANDLE
+        kernel32.SetEvent.argtypes = [wintypes.HANDLE]
+        kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
+        handle = kernel32.OpenEventW(EVENT_MODIFY_STATE, False, SHOW_EVENT_NAME)
+        if not handle:
+            return False
+        try:
+            return bool(kernel32.SetEvent(handle))
+        finally:
+            kernel32.CloseHandle(handle)
+    except Exception:
+        return False
+
+
+def _trim_working_set():
+    """Мягко сбрасывает неиспользуемые страницы памяти процесса в трее."""
+    if os.name != "nt":
+        return False
+    try:
+        import ctypes
+        import gc
+        from ctypes import wintypes
+        gc.collect()
+        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        kernel32.GetCurrentProcess.restype = wintypes.HANDLE
+        kernel32.SetProcessWorkingSetSize.argtypes = [wintypes.HANDLE, ctypes.c_size_t, ctypes.c_size_t]
+        kernel32.SetProcessWorkingSetSize.restype = wintypes.BOOL
+        return bool(kernel32.SetProcessWorkingSetSize(kernel32.GetCurrentProcess(), ctypes.c_size_t(-1), ctypes.c_size_t(-1)))
+    except Exception:
+        return False
+
+
+def _focus_pid_window(target_pid):
+    """Выводит окно конкретного PID на передний план."""
+    if os.name != "nt" or not target_pid:
+        return False
+    try:
+        import ctypes
+        from ctypes import wintypes
+        user32 = ctypes.WinDLL("user32", use_last_error=True)
+        EnumProc = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+        user32.EnumWindows.argtypes = [EnumProc, wintypes.LPARAM]
+        user32.GetWindowTextLengthW.argtypes = [wintypes.HWND]
+        user32.GetWindowTextW.argtypes = [wintypes.HWND, wintypes.LPWSTR, ctypes.c_int]
+        user32.GetWindowThreadProcessId.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.DWORD)]
+        user32.ShowWindow.argtypes = [wintypes.HWND, ctypes.c_int]
+        user32.SetForegroundWindow.argtypes = [wintypes.HWND]
+
+        found = []
+
+        def _cb(hwnd, _lparam):
+            pid = wintypes.DWORD(0)
+            user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+            if pid.value == target_pid:
+                length = user32.GetWindowTextLengthW(hwnd)
+                if length == len(APP_TITLE):
+                    buf = ctypes.create_unicode_buffer(length + 1)
+                    user32.GetWindowTextW(hwnd, buf, length + 1)
+                    if buf.value == APP_TITLE:
+                        found.append(hwnd)
+                        return False
+            return True
+
+        user32.EnumWindows(EnumProc(_cb), 0)
+        if found:
+            hwnd = found[0]
+            user32.ShowWindow(hwnd, SW_RESTORE)
+            user32.SetForegroundWindow(hwnd)
+            return True
+    except Exception:
+        pass
+    return False
+
+
 def _show_existing_window(timeout=2.0):
-    """Показывает окно уже запущенного экземпляра через WinAPI."""
+    """Показывает окно уже запущенного экземпляра через событие или WinAPI."""
+    if _signal_show_event():
+        return True
     if os.name != "nt":
         return False
     try:
@@ -250,11 +355,12 @@ def _ensure_net_config():
 class _TrayController:
     """Иконка pystray, показывающая и закрывающая окно приложения."""
 
-    def __init__(self, window, icon_path, on_exit, window_api=None):
+    def __init__(self, window, icon_path, on_exit, window_api=None, on_show=None):
         self.window = window
         self.icon_path = icon_path
         self.on_exit = on_exit
         self.window_api = window_api
+        self.on_show = on_show
         self.icon = None
         self.thread = None
         self.ready = threading.Event()
@@ -312,6 +418,12 @@ class _TrayController:
         self.ready.set()
 
     def _show(self, icon=None, item=None):
+        if self.on_show is not None:
+            try:
+                self.on_show()
+            except Exception as e:
+                _log(f"не удалось открыть окно из трея: {e}")
+            return
         api = self.window_api
         if api is not None and getattr(api, "_pending_lock_reload", False):
             target_url = getattr(api, "_app_url", "") or ""
@@ -439,6 +551,8 @@ class _WindowApi:
         self._tray_unavailable = False
         self._pending_lock_reload = False
         self._fullscreen = False
+        self._child_mode = False
+        self._exit_code = 0
         self.force_exit = False
 
     def is_fullscreen(self):
@@ -456,12 +570,25 @@ class _WindowApi:
             return bool(self._fullscreen)
 
     def hide_to_tray(self):
+        if self._child_mode:
+            self._exit_code = 0
+            try:
+                if self._window is not None:
+                    self._window.destroy()
+                    return True
+            except Exception as e:
+                _log(f"не удалось закрыть UI-окно в трей: {e}")
+            return False
         if self._tray_unavailable:
             return False
         if self._tray is not None and not self._tray.is_ready():
             return False
         try:
             if self._window is not None:
+                try:
+                    self._window.evaluate_js("if (window.stopSleepMode) window.stopSleepMode();")
+                except Exception:
+                    pass
                 self._window.hide()
                 _reset_lock_on_tray_hide(self._window, self._app_url, window_api=self)
                 return True
@@ -471,6 +598,7 @@ class _WindowApi:
 
     def exit_app(self):
         self.force_exit = True
+        self._exit_code = UI_EXIT_QUIT
         try:
             if self._window is not None:
                 self._window.destroy()
@@ -774,6 +902,10 @@ def _make_close_handler(window, hide_on_close, tray=None, window_api=None, app_u
             if tray is not None and not tray.is_ready():
                 return None
             try:
+                try:
+                    window.evaluate_js("if (window.stopSleepMode) window.stopSleepMode();")
+                except Exception:
+                    pass
                 window.hide()
                 target_url = app_url or (getattr(window_api, "_app_url", "") if window_api is not None else "")
                 _reset_lock_on_tray_hide(window, target_url, window_api=window_api)
@@ -785,14 +917,295 @@ def _make_close_handler(window, hide_on_close, tray=None, window_api=None, app_u
     return _on_closing
 
 
+def _build_ui_child_command(url, storage_path=None, icon_path=None, debug=False, start_fullscreen=False, parent_pid=None):
+    if getattr(sys, "frozen", False):
+        cmd = [sys.executable, "--ui-window"]
+    else:
+        cmd = [sys.executable, os.path.abspath(sys.argv[0]), "--ui-window"]
+    cmd.extend(["--url", str(url)])
+    if storage_path:
+        cmd.extend(["--storage", str(storage_path)])
+    if icon_path:
+        cmd.extend(["--icon", str(icon_path)])
+    if debug:
+        cmd.append("--debug")
+    if start_fullscreen:
+        cmd.append("--fullscreen")
+    if parent_pid:
+        cmd.extend(["--parent-pid", str(int(parent_pid))])
+    return cmd
+
+
+def _start_parent_watch(parent_pid, window):
+    """Закрывает UI-окно, если родительский host-процесс завершился."""
+    if os.name != "nt" or not parent_pid:
+        return
+
+    def _watch():
+        try:
+            import ctypes
+            from ctypes import wintypes
+            SYNCHRONIZE = 0x00100000
+            INFINITE = 0xFFFFFFFF
+            kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+            kernel32.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
+            kernel32.OpenProcess.restype = wintypes.HANDLE
+            kernel32.WaitForSingleObject.argtypes = [wintypes.HANDLE, wintypes.DWORD]
+            kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
+            handle = kernel32.OpenProcess(SYNCHRONIZE, False, int(parent_pid))
+            if not handle:
+                return
+            try:
+                kernel32.WaitForSingleObject(handle, INFINITE)
+            finally:
+                kernel32.CloseHandle(handle)
+            try:
+                window.destroy()
+            except Exception:
+                pass
+        except Exception:
+            pass
+
+    threading.Thread(target=_watch, name="ezh-parent-watch", daemon=True).start()
+
+
+_WEBVIEW2_SLIM_FLAGS = (
+    "--disable-extensions",
+    "--disable-sync",
+    "--disable-background-networking",
+    "--disable-component-update",
+    "--disable-domain-reliability",
+)
+_WEBVIEW2_DISABLED_FEATURES = (
+    "Translate",
+    "OptimizationHints",
+    "MediaRouter",
+    "msSmartScreenProtection",
+)
+
+
+def _apply_webview2_slim_flags(env=None):
+    """Добавляет лёгкие флаги Chromium/WebView2, сохраняя пользовательские аргументы."""
+    target = os.environ if env is None else env
+    raw = str(target.get("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS") or "").strip()
+    tokens = raw.split() if raw else []
+    existing_lower = {t.lower() for t in tokens}
+
+    for flag in _WEBVIEW2_SLIM_FLAGS:
+        if flag.lower() not in existing_lower:
+            tokens.append(flag)
+            existing_lower.add(flag.lower())
+
+    feat_idx = next((i for i, t in enumerate(tokens) if t.startswith("--disable-features=")), None)
+    if feat_idx is None:
+        tokens.append("--disable-features=" + ",".join(_WEBVIEW2_DISABLED_FEATURES))
+    else:
+        cur_raw = tokens[feat_idx].split("=", 1)[1]
+        cur_list = [f.strip() for f in cur_raw.split(",") if f.strip()]
+        cur_lower = {f.lower() for f in cur_list}
+        for feat in _WEBVIEW2_DISABLED_FEATURES:
+            if feat.lower() not in cur_lower:
+                cur_list.append(feat)
+                cur_lower.add(feat.lower())
+        tokens[feat_idx] = "--disable-features=" + ",".join(cur_list)
+
+    merged = " ".join(tokens)
+    target["WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS"] = merged
+    return merged
+
+
+def run_ui_child_from_argv(argv):
+    """Точка входа дочернего процесса WebView2 (без Flask/Waitress/БД/уведомлений)."""
+    parser = argparse.ArgumentParser(add_help=False)
+    parser.add_argument("--ui-window", action="store_true")
+    parser.add_argument("--url", required=True)
+    parser.add_argument("--storage", default=None)
+    parser.add_argument("--icon", default=None)
+    parser.add_argument("--parent-pid", type=int, default=0)
+    parser.add_argument("--debug", action="store_true")
+    parser.add_argument("--fullscreen", action="store_true")
+    args, _unknown = parser.parse_known_args(argv)
+
+    _ensure_net_config()
+    _apply_webview2_slim_flags()
+    try:
+        import webview
+    except ImportError as e:
+        _show_error(f"pywebview недоступен: {e}\nПереустановите приложение.")
+        return 1
+
+    try:
+        window, window_api = _create_window(
+            webview,
+            args.url,
+            icon_path=args.icon or None,
+            start_fullscreen=bool(args.fullscreen),
+        )
+    except Exception as e:
+        _show_error(
+            f"Не удалось создать окно: {e}\n\n"
+            "Установите Microsoft Edge WebView2 Runtime и запустите приложение снова."
+        )
+        return 1
+
+    window_api._child_mode = True
+    window_api._exit_code = 0
+
+    def _on_webview_started():
+        for _ in range(20):
+            if _apply_window_icon(window, args.icon or None):
+                break
+            time.sleep(0.1)
+        _bring_window_to_front(window, fullscreen=window_api._fullscreen)
+
+    if args.parent_pid:
+        _start_parent_watch(args.parent_pid, window)
+
+    try:
+        webview.start(
+            func=_on_webview_started,
+            debug=bool(args.debug),
+            icon=args.icon or None,
+            private_mode=False,
+            storage_path=args.storage or None,
+        )
+    except Exception as e:
+        _log(f"ошибка UI-окна: {e}")
+        return 1
+    return int(window_api._exit_code or 0)
+
+
+class _DesktopHost:
+    """Лёгкий host-процесс в трее: сервер + уведомления + спавн/выгрузка UI-окна."""
+
+    def __init__(self, url, storage_path=None, icon_path=None, debug=False, data_dir=None, popen_fn=None):
+        self.url = url
+        self.storage_path = storage_path
+        self.icon_path = icon_path
+        self.debug = debug
+        self.data_dir = data_dir
+        self._popen_fn = popen_fn or subprocess.Popen
+        self._lock = threading.Lock()
+        self._ui_proc = None
+        self._exiting = threading.Event()
+        self.tray = None
+
+    def _is_ui_running(self):
+        proc = self._ui_proc
+        return proc is not None and proc.poll() is None
+
+    def open_or_focus_ui(self):
+        with self._lock:
+            if self._exiting.is_set():
+                return False
+            if self._is_ui_running():
+                pid = self._ui_proc.pid
+                threading.Thread(target=_focus_pid_window, args=(pid,), daemon=True).start()
+                return True
+            start_fullscreen = bool(read_window_prefs(self.data_dir).get("start_fullscreen", False))
+            cmd = _build_ui_child_command(
+                self.url,
+                storage_path=self.storage_path,
+                icon_path=self.icon_path,
+                debug=self.debug,
+                start_fullscreen=start_fullscreen,
+                parent_pid=os.getpid(),
+            )
+            kwargs = {}
+            child_env = os.environ.copy()
+            child_env.pop("_MEIPASS2", None)
+            if getattr(sys, "frozen", False):
+                child_env["PYINSTALLER_RESET_ENVIRONMENT"] = "1"
+            kwargs["env"] = child_env
+            if os.name == "nt" and not getattr(sys, "frozen", False):
+                kwargs["creationflags"] = CREATE_NO_WINDOW
+            try:
+                proc = self._popen_fn(cmd, **kwargs)
+            except Exception as e:
+                _log(f"не удалось запустить UI-окно: {e}")
+                return False
+            self._ui_proc = proc
+        threading.Thread(target=self._watch_ui_proc, args=(proc,), name="ezh-ui-watch", daemon=True).start()
+        return True
+
+    def _watch_ui_proc(self, proc):
+        try:
+            rc = proc.wait()
+        except Exception:
+            rc = 0
+        with self._lock:
+            if self._ui_proc is proc:
+                self._ui_proc = None
+        if self._exiting.is_set():
+            return
+        if rc == UI_EXIT_QUIT:
+            self.request_exit()
+            return
+        # Окно закрыто крестиком: WebView2 полностью выгружен из памяти.
+        try:
+            from blueprints import app_lock
+            app_lock.revoke_all_sessions()
+        except Exception as e:
+            _log(f"не удалось сбросить сессию блокировки при выходе в трей: {e}")
+        _trim_working_set()
+
+    def request_exit(self):
+        if self._exiting.is_set():
+            return
+        self._exiting.set()
+        with self._lock:
+            proc = self._ui_proc
+            self._ui_proc = None
+        if proc is not None and proc.poll() is None:
+            try:
+                proc.terminate()
+                proc.wait(timeout=3.0)
+            except Exception:
+                try:
+                    proc.kill()
+                except Exception:
+                    pass
+        if self.tray is not None:
+            try:
+                self.tray.stop()
+            except Exception:
+                pass
+
+
+def _start_show_event_watcher(event_handle, on_show, stop_event):
+    if os.name != "nt" or not event_handle:
+        return
+
+    def _watch():
+        try:
+            import ctypes
+            from ctypes import wintypes
+            WAIT_OBJECT_0 = 0
+            kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+            kernel32.WaitForSingleObject.argtypes = [wintypes.HANDLE, wintypes.DWORD]
+            kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
+            try:
+                while not stop_event.is_set():
+                    res = kernel32.WaitForSingleObject(event_handle, 300)
+                    if res == WAIT_OBJECT_0 and not stop_event.is_set():
+                        on_show()
+            finally:
+                kernel32.CloseHandle(event_handle)
+        except Exception:
+            pass
+
+    threading.Thread(target=_watch, name="ezh-show-watch", daemon=True).start()
+
+
 def run_desktop(app, port, icon_path=None, storage_path=None,
                 hide_on_close=False, debug=False, show_errors=False,
-                single_instance=True, start_notifications=False):
+                single_instance=True, start_notifications=False,
+                use_child_ui=True):
     """Запускает локальный сервер, окно pywebview и трей.
 
-    Возвращает True после штатного завершения приложения, None — если
-    уже работает другой экземпляр (его окно показано), False — если окно
-    не удалось открыть (при show_errors=True ошибка уже показана).
+    В режиме hide_on_close + use_child_ui окно WebView2 живёт в отдельном
+    лёгком процессе: при закрытии крестиком он полностью выгружается из памяти,
+    а в трее остаётся только Python-процесс с уведомлениями и сервером.
     """
     _ensure_net_config()
 
@@ -805,10 +1218,18 @@ def run_desktop(app, port, icon_path=None, storage_path=None,
             _show_error(text)
         return False
 
-    try:
-        import webview
-    except ImportError as e:
-        return _fail(f"pywebview недоступен: {e}", "Переустановите приложение.")
+    # В host-режиме проверяем наличие webview без загрузки pythonnet/CLR в память трея.
+    if hide_on_close and use_child_ui:
+        import importlib.util
+        if importlib.util.find_spec("webview") is None:
+            return _fail("pywebview недоступен", "Переустановите приложение.")
+        webview = None
+    else:
+        _apply_webview2_slim_flags()
+        try:
+            import webview
+        except ImportError as e:
+            return _fail(f"pywebview недоступен: {e}", "Переустановите приложение.")
 
     instance_handle = None
     if single_instance:
@@ -848,6 +1269,74 @@ def run_desktop(app, port, icon_path=None, storage_path=None,
                 )
             except Exception as e:
                 _log(f"регистрация приложения в Windows не выполнена: {e}")
+
+        # === Режим выгрузки WebView2 в трее (отдельный лёгкий UI-процесс) ===
+        if hide_on_close and use_child_ui:
+            host = _DesktopHost(
+                url,
+                storage_path=storage_path,
+                icon_path=icon_path,
+                debug=debug,
+                data_dir=data_dir,
+            )
+            tray = _TrayController(
+                None,
+                icon_path,
+                on_exit=host.request_exit,
+                on_show=host.open_or_focus_ui,
+            )
+            if tray.start():
+                host.tray = tray
+                notification_service = None
+                updater_module = None
+                show_event = _create_show_event()
+                try:
+                    try:
+                        from . import updater as _updater
+                        updater_module = _updater
+                        updater_module.set_exit_callback(host.request_exit)
+                        updater_module.start_background_checker()
+                    except Exception as e:
+                        _log(f"модуль обновлений недоступен: {e}")
+                        updater_module = None
+
+                    if start_notifications:
+                        try:
+                            from .notification_service import NotificationService
+                            notification_service = NotificationService()
+                            notification_service.start()
+                        except Exception as e:
+                            _log(f"уведомления недоступны: {e}")
+                            notification_service = None
+
+                    _start_show_event_watcher(show_event, host.open_or_focus_ui, host._exiting)
+                    if not host.open_or_focus_ui():
+                        return _fail(
+                            "не удалось запустить процесс окна",
+                            "Установите Microsoft Edge WebView2 Runtime и запустите приложение снова.",
+                        )
+                    host._exiting.wait()
+                    return True
+                finally:
+                    host.request_exit()
+                    if updater_module is not None:
+                        try:
+                            updater_module.stop_background_checker()
+                        except Exception:
+                            pass
+                    if notification_service is not None:
+                        notification_service.stop()
+                    tray.stop()
+                    _dispose_window_icons()
+                    server_runtime.shutdown_server(server)
+            else:
+                _log("трей недоступен — откат в однопроцессный режим окна")
+                _apply_webview2_slim_flags()
+                try:
+                    import webview
+                except ImportError as e:
+                    return _fail(f"pywebview недоступен: {e}", "Переустановите приложение.")
+
         start_fullscreen = bool(read_window_prefs(data_dir).get("start_fullscreen", False))
         try:
             window, window_api = _create_window(

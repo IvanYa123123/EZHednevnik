@@ -2775,3 +2775,194 @@ test('F5 reloads page, Tetris has no thought bubble, and truncateSubjectWords ca
     assert.equal(uCtx.truncateSubjectWords('Безопасность жизнедеятельности и охрана труда'), 'Безопасность жизнедеятельности и охрана...');
     assert.equal(uCtx.truncateSubjectWords('Программирование на языках высокого уровня (ЛЗ)'), 'Программирование на языках высокого... (ЛЗ)');
 });
+
+test('snowmen persist across settings modal and re-mount after calendar rerender, and clearDevLogs clears server logs', async () => {
+    const makeEl = (id, left, width = 180, height = 200, top = 80) => {
+        const kids = [];
+        const el = {
+            id,
+            kids,
+            style: {},
+            className: '',
+            attrs: {},
+            parentNode: null,
+            setAttribute(k, v) { this.attrs[k] = v; },
+            getBoundingClientRect() { return { left, right: left + width, top, bottom: top + height, width, height }; },
+            closest() { return null; },
+            appendChild(c) { c.parentNode = this; kids.push(c); return c; },
+            removeChild(c) { const i = kids.indexOf(c); if (i >= 0) kids.splice(i, 1); c.parentNode = null; },
+            querySelector(sel) {
+                if (sel === '.new-year-snowman.ny-snowman-modal') {
+                    return kids.find(k => (k.className || '').includes('ny-snowman-modal')) || null;
+                }
+                if (sel === '.new-year-snowman:not(.ny-snowman-modal)') {
+                    return kids.find(k => (k.className || '').includes('new-year-snowman') && !(k.className || '').includes('ny-snowman-modal')) || null;
+                }
+                return null;
+            },
+        };
+        return el;
+    };
+
+    let dayCols = [makeEl('d0', 10), makeEl('d1', 210), makeEl('d2', 410), makeEl('d3', 610)];
+    const modalContent = makeEl('settingsContent', 300, 700, 500, 100);
+    const listeners = {};
+    const doc = {
+        documentElement: { setAttribute() {}, removeAttribute() {}, getAttribute: () => 'dark' },
+        body: { classList: { add() {}, remove() {} }, appendChild() {}, removeChild() {} },
+        getElementById: () => null,
+        querySelector: (sel) => (sel === '#settingsModal .modal-content' ? modalContent : null),
+        querySelectorAll: (sel) => {
+            if (sel === '.day-col') return dayCols;
+            if (sel === '.widget-card') return [];
+            if (sel === '.new-year-snowman.ny-snowman-modal') {
+                return modalContent.kids.filter(k => (k.className || '').includes('ny-snowman-modal'));
+            }
+            if (sel === '.new-year-snowman' || sel === '.new-year-snowman:not(.ny-snowman-modal)') {
+                const res = [];
+                dayCols.forEach(c => c.kids.forEach(k => res.push(k)));
+                if (sel === '.new-year-snowman') modalContent.kids.forEach(k => res.push(k));
+                return res;
+            }
+            return [];
+        },
+        createElement: (tag) => makeEl(tag, 0, 26, 30, 0),
+        addEventListener: (ev, fn) => { (listeners[ev] = listeners[ev] || []).push(fn); },
+    };
+    const win = { innerWidth: 1280, innerHeight: 720, addEventListener() {} };
+    load('new-year.js', {
+        window: win,
+        document: doc,
+        localStorage: { getItem: () => '1', setItem() {} },
+        requestAnimationFrame: () => 1,
+        cancelAnimationFrame: () => {},
+        setInterval: () => 1,
+        clearInterval: () => {},
+        setTimeout: () => 1,
+        clearTimeout: () => {},
+    });
+
+    win.placeRandomSnowmen();
+    const snapshot = () => dayCols.map(c => c.kids.map(k => `${k.className}@${k.style.left}`).join(','));
+    const before = snapshot();
+    assert.ok(before.some(Boolean), 'background snowmen should be placed');
+
+    // Открытие и закрытие настроек НЕ переспавнивают фоновых снеговиков
+    (listeners['shown.bs.modal'] || []).forEach(fn => fn({ target: { id: 'settingsModal' } }));
+    assert.deepEqual(snapshot(), before);
+    assert.equal(modalContent.kids.length, 1);
+    assert.ok(modalContent.kids[0].className.includes('ny-snowman-modal'));
+
+    (listeners['hidden.bs.modal'] || []).forEach(fn => fn({ target: { id: 'settingsModal' } }));
+    assert.deepEqual(snapshot(), before);
+    assert.equal(modalContent.kids.length, 0);
+
+    // Полная перерисовка колонок (как при нажатии «Сегодня») + ensureNewYearSnowmen() возвращает тех же снеговиков
+    dayCols = [makeEl('d0n', 10), makeEl('d1n', 210), makeEl('d2n', 410), makeEl('d3n', 610)];
+    win.ensureNewYearSnowmen();
+    assert.deepEqual(snapshot(), before);
+
+    // clearDevLogs() очищает и клиент, и сервер через POST /api/dev/logs/clear
+    const fetches = [];
+    const listEl = { innerHTML: '' };
+    const metaEl = { textContent: '' };
+    const badgeEl = { textContent: '', classList: { toggle() {} } };
+    const devWin = { addEventListener() {}, location: { origin: 'http://127.0.0.1:5000' } };
+    const devDoc = {
+        documentElement: { getAttribute: () => 'dark' },
+        getElementById: (id) => {
+            if (id === 'devLogsList') return listEl;
+            if (id === 'devLogsMeta') return metaEl;
+            if (id === 'devErrorsCountBadge') return badgeEl;
+            return null;
+        },
+        querySelector: () => null,
+        querySelectorAll: () => [],
+        addEventListener() {},
+    };
+    const devCtx = load('dev-mode.js', {
+        window: devWin,
+        document: devDoc,
+        localStorage: { getItem: (k) => (k === 'ezhDevMode' ? '1' : null), setItem() {}, removeItem() {} },
+        sessionStorage: { getItem: () => null, setItem() {} },
+        isAppLocked: () => false,
+        authHeaders: () => ({ 'X-Ezh-Token': 'tok' }),
+        fetch: async (url, opts) => {
+            fetches.push({ url, method: (opts && opts.method) || 'GET' });
+            if (url === '/api/dev/logs') {
+                return { ok: true, json: async () => ({ version: '4.3', total_entries: 1, total_actions: 1, entries: [{ ts: '2026-12-25 12:00:00', context: 'err', message: 'boom' }], action_entries: [] }) };
+            }
+            return { ok: true, json: async () => ({ ok: true, version: '4.3', removed_files: ['moodle_errors.log'] }) };
+        },
+        setTimeout: () => 1,
+        clearTimeout: () => {},
+        console: { error() {}, warn() {}, info() {}, log() {} },
+    });
+    await devWin.fetchServerDevLogs();
+    assert.ok(listEl.innerHTML.includes('boom'));
+    devWin.ezhDevLog('info', 'ui', 'hello');
+    await devWin.clearDevLogs();
+    assert.ok(fetches.some(f => f.url === '/api/dev/logs/clear' && f.method === 'POST'));
+    assert.ok(listEl.innerHTML.includes('Записей пока нет'));
+    assert.ok(metaEl.textContent.includes('Клиент: 0'));
+});
+
+test('empty pair slots have no snowdrifts and update banner formats 2-3 clean points without # or *', () => {
+    const nyCss = fs.readFileSync(path.join(ROOT, 'static', 'css', 'new-year.css'), 'utf8');
+    assert.ok(nyCss.includes('.schedule-item:not(.pair-row-spacer):not(.pair-add-slot)::before'));
+    assert.ok(nyCss.includes('.schedule-item.pair-row-spacer::before'));
+
+    const banner = { classList: { toggle() {} } };
+    const bannerTitle = { textContent: '' };
+    const bannerBody = { textContent: '' };
+    const bannerAction = { disabled: false, textContent: '' };
+    const uWin = { addEventListener() {} };
+    load('updater.js', {
+        window: uWin,
+        document: {
+            querySelector: () => null,
+            getElementById: (id) => {
+                if (id === 'appUpdateBanner') return banner;
+                if (id === 'appUpdateBannerTitle') return bannerTitle;
+                if (id === 'appUpdateBannerBody') return bannerBody;
+                if (id === 'appUpdateBannerAction') return bannerAction;
+                return null;
+            },
+            addEventListener() {},
+        },
+        apiGet: async () => ({}),
+        apiPost: async () => ({}),
+        setInterval: () => 1,
+        clearInterval: () => {},
+        setTimeout: () => 1,
+    });
+
+    const sampleMd = [
+        '## Что нового в v4.3',
+        '',
+        '### 🎄 Новогодняя атмосфера (включена по умолчанию)',
+        '- Новый переключатель **«Новогодняя атмосфера»** в **Настройки → Оформление**',
+        '### 🖥️ Полноэкранный режим (F11)',
+        '- Переключатель в настройках',
+        '### ⚡ Удобство и интерфейс',
+        '- F5 обновляет страницу',
+        '### 🔧 Файлы',
+        '- EzhPortable.exe',
+    ].join('\n');
+    const summary = uWin.formatChangelogSummary(sampleMd, 3);
+    assert.ok(!summary.includes('#'));
+    assert.ok(!summary.includes('*'));
+    const lines = summary.split('\n');
+    assert.equal(lines.length, 3);
+    assert.ok(lines[0].includes('Новогодняя атмосфера'));
+    assert.ok(lines[1].includes('Полноэкранный режим'));
+    assert.ok(lines[2].includes('Удобство и интерфейс'));
+
+    const flatMd = '## Что нового\n- Исправлен **поиск**\n- Ускорено *открытие*\n- Добавлен [экспорт](https://example.com)\n- Четвёртый пункт';
+    const flatSummary = uWin.formatChangelogSummary(flatMd, 3);
+    assert.ok(!flatSummary.includes('#'));
+    assert.ok(!flatSummary.includes('*'));
+    assert.equal(flatSummary.split('\n').length, 3);
+    assert.ok(flatSummary.includes('Добавлен экспорт'));
+    assert.ok(!flatSummary.includes('Четвёртый'));
+});

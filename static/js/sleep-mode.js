@@ -173,7 +173,7 @@
     let lastGlowRenderAt = 0;
     let lastGlowSig = '';
     let lastGlowBlocked = false;
-    const GLOW_MIN_FRAME_MS = 32;
+    const GLOW_MIN_FRAME_MS = 42;
     let hhs = [];
     let running = false;
     let idleTimer = null;
@@ -3484,6 +3484,8 @@
             _cancelAllSleeps();
             abortConga();
             stopFireflyLoop();
+            if (collisionTimer) { clearInterval(collisionTimer); collisionTimer = null; }
+            if (idleTimer) { clearTimeout(idleTimer); idleTimer = null; }
             clearAllFireflyGlows();
             _clearSleepVisualEffects();
             restoreActivePoems();
@@ -3521,10 +3523,13 @@
         } else if (running) {
             // Создаём свежие экземпляры, чтобы старые приостановленные
             // await-корутины никогда не просыпались с h.cancelled === false.
+            if (!collisionTimer) startCollisionLoop();
             if (hhs.length < getActivePack().length) {
                 schedulePackFrom(hhs.length, SPAWN_STEP_MS);
             }
             if (isDarkOrNightMode()) startFireflyLoop();
+        } else if (isSleepModeEnabled()) {
+            resetIdleTimer();
         }
     }
 
@@ -3567,7 +3572,7 @@
     function resetIdleTimer() {
         if (idleTimer) clearTimeout(idleTimer);
         idleTimer = null;
-        if (!isSleepModeEnabled()) return;
+        if (!isSleepModeEnabled() || document.hidden) return;
         idleTimer = setTimeout(() => {
             if (shouldIgnoreWake()) { resetIdleTimer(); return; }
             startSleepMode();
@@ -3612,6 +3617,13 @@
 
     document.addEventListener('DOMContentLoaded', function () {
         WAKE_EVENTS.forEach(ev => document.addEventListener(ev, onUserActivity, { passive: true }));
+        document.addEventListener('visibilitychange', () => {
+            if (document.hidden) {
+                if (!running && idleTimer) { clearTimeout(idleTimer); idleTimer = null; }
+            } else if (!running && isSleepModeEnabled()) {
+                resetIdleTimer();
+            }
+        });
         resetIdleTimer();
     });
 

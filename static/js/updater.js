@@ -20,6 +20,77 @@
         if (el) el.textContent = text;
     }
 
+    function _cleanMarkdownInline(text) {
+        return String(text || '')
+            .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+            .replace(/`([^`]*)`/g, '$1')
+            .replace(/[*#_~]+/g, '')
+            .replace(/^>\s*/, '')
+            .replace(/\s+/g, ' ')
+            .trim();
+    }
+
+    function _trimClause(text, maxLen = 78) {
+        const s = _cleanMarkdownInline(text);
+        if (s.length <= maxLen) return s;
+        const cut = s.slice(0, maxLen);
+        const sp = cut.lastIndexOf(' ');
+        return (sp > 24 ? cut.slice(0, sp) : cut).replace(/[.,;:—–-]+$/, '').trim() + '…';
+    }
+
+    function _isMetaReleaseLine(cleaned) {
+        const s = String(cleaned || '').replace(/^[^\p{L}\p{N}]+/u, '').trim();
+        return /^(?:что нового|изменения|релиз|release notes|assets|файлы|хэши|хеши|sha-?256|checksums?|установка|скачать|full changelog)\b/i.test(s)
+            || /^https?:\/\//i.test(cleaned)
+            || /^[0-9a-f]{32,}$/i.test(s);
+    }
+
+    function formatChangelogSummary(raw, maxItems = 3) {
+        const lines = String(raw || '').split(/\r?\n/);
+        const headings = [];
+        const bullets = [];
+        const plain = [];
+        let inCode = false;
+
+        for (let i = 0; i < lines.length; i++) {
+            const line = lines[i].trim();
+            if (!line) continue;
+            if (line.startsWith('```')) { inCode = !inCode; continue; }
+            if (inCode || /^[-*_]{3,}$/.test(line) || line.startsWith('|')) continue;
+
+            const hMatch = line.match(/^(#{1,6})\s+(.*)$/);
+            if (hMatch) {
+                const level = hMatch[1].length;
+                const txt = _cleanMarkdownInline(hMatch[2]);
+                if (txt && !_isMetaReleaseLine(txt) && level >= 3) {
+                    headings.push(txt);
+                }
+                continue;
+            }
+
+            const bMatch = line.match(/^(?:[-*•+]|\d+[.)])\s+(.*)$/);
+            if (bMatch) {
+                const txt = _cleanMarkdownInline(bMatch[1]);
+                if (txt && !_isMetaReleaseLine(txt)) {
+                    bullets.push(txt);
+                }
+                continue;
+            }
+
+            const txt = _cleanMarkdownInline(line);
+            if (txt && !_isMetaReleaseLine(txt)) {
+                plain.push(txt);
+            }
+        }
+
+        const picked = (headings.length >= 2 ? headings : (bullets.length ? bullets : plain))
+            .slice(0, maxItems)
+            .map(item => _trimClause(item, 78))
+            .filter(Boolean);
+
+        return picked.map(item => `• ${item}`).join('\n');
+    }
+
     function _stopFastPoll() {
         if (_pollTimer) {
             clearInterval(_pollTimer);
@@ -153,8 +224,7 @@
             banner.classList.toggle('d-none', !showBanner);
             if (showBanner) {
                 bannerTitle.textContent = `Доступно обновление v${st.latest_version}`;
-                const rawLog = String(st.changelog || '').trim();
-                const snippet = rawLog.length > 160 ? rawLog.slice(0, 160).trim() + '…' : rawLog;
+                const summary = formatChangelogSummary(st.changelog, 3);
                 if (st.state === 'downloading') {
                     bannerBody.textContent = `Загрузка обновления: ${st.percent || 0}%`;
                     bannerAction.disabled = true;
@@ -168,7 +238,7 @@
                     bannerAction.disabled = true;
                     bannerAction.textContent = 'Перезапуск...';
                 } else {
-                    bannerBody.textContent = snippet || 'Нажмите «Обновить», чтобы установить новую версию.';
+                    bannerBody.textContent = summary || 'Нажмите «Обновить», чтобы установить новую версию.';
                     bannerAction.disabled = false;
                     bannerAction.textContent = st.can_self_install ? 'Обновить' : 'Открыть релиз';
                 }
@@ -282,6 +352,7 @@
     window.saveUpdaterSettings = saveUpdaterSettings;
     window.startOrInstallUpdate = startOrInstallUpdate;
     window.dismissUpdateBanner = dismissUpdateBanner;
+    window.formatChangelogSummary = formatChangelogSummary;
 
     document.addEventListener('DOMContentLoaded', () => {
         if (!_isLocked()) {

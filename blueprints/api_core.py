@@ -65,6 +65,11 @@ def get_server_action_logs(limit=400):
     return items[-limit:] if limit and len(items) > limit else items
 
 
+def clear_server_action_logs():
+    with _SERVER_ACTION_LOCK:
+        _SERVER_ACTION_LOG.clear()
+
+
 def _safe_print(*args, **kwargs):
     try:
         import sys
@@ -162,6 +167,36 @@ def dev_logs():
         "entries": entries,
         "action_entries": action_entries,
         "lines": lines,
+    })
+
+
+@bp.route("/api/dev/logs/clear", methods=["POST"])
+@limiter.limit("20 per minute")
+def clear_dev_logs():
+    """Очищает кольцевой буфер действий сервера и файлы moodle_errors.log(.1)."""
+    import os
+    clear_server_action_logs()
+    removed_files = []
+    errors = []
+    for name in ("moodle_errors.log", "moodle_errors.log.1"):
+        path = os.path.join(runtime.DATA_DIR, name)
+        if not os.path.exists(path):
+            continue
+        try:
+            os.remove(path)
+            removed_files.append(name)
+        except OSError:
+            try:
+                with open(path, "w", encoding="utf-8"):
+                    pass
+                removed_files.append(name)
+            except OSError as e:
+                errors.append(f"{name}: {e}")
+    return jsonify({
+        "ok": not errors,
+        "version": runtime.APP_VERSION,
+        "removed_files": removed_files,
+        "errors": errors,
     })
 
 

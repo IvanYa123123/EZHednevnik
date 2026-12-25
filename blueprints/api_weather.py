@@ -15,7 +15,6 @@ from urllib.parse import unquote, urlsplit, urlunsplit
 
 import requests
 from flask import Blueprint, jsonify, request
-from lxml import html as lxml_html
 
 from . import runtime
 from .common import atomic_write_json
@@ -201,6 +200,7 @@ def _fetch_html(url):
 
 
 def _parse_page(text):
+    from lxml import html as lxml_html
     doc = lxml_html.fromstring(text)
     table = doc.get_element_by_id("forecastTable")
     rows = table.xpath("./tr|./tbody/tr")

@@ -18,11 +18,25 @@ from flask import Blueprint, request, jsonify
 from blueprints import runtime
 from blueprints.extensions import limiter
 
-try:
-    from bs4 import BeautifulSoup
-    _HAS_BS4 = True
-except ImportError:
-    _HAS_BS4 = False
+BeautifulSoup = None
+_HAS_BS4 = None
+
+
+def _get_bs4():
+    """Ленивый импорт BeautifulSoup: экономит память при старте до первого обращения к Moodle."""
+    global BeautifulSoup, _HAS_BS4
+    if _HAS_BS4 is False:
+        return None
+    if BeautifulSoup is not None:
+        return BeautifulSoup
+    try:
+        from bs4 import BeautifulSoup as _BS4
+        BeautifulSoup = _BS4
+        _HAS_BS4 = True
+    except ImportError:
+        BeautifulSoup = None
+        _HAS_BS4 = False
+    return BeautifulSoup
 
 moodle_bp = Blueprint('moodle_pro', __name__)
 
@@ -732,9 +746,10 @@ def _attendance_session_start(html, now=None):
 
 def _find_attendance_mark_link(html):
     """Ссылка на форму самоотметки на странице посещаемости."""
-    if _HAS_BS4:
+    bs4_cls = _get_bs4()
+    if bs4_cls is not None:
         try:
-            soup = BeautifulSoup(html, 'lxml')
+            soup = bs4_cls(html, 'lxml')
             for a in soup.find_all('a', href=True):
                 href = a['href']
                 if 'attendance.php' in href and re.search(r'[?&]sessid=\d+', href):
@@ -755,9 +770,10 @@ def _input_attr(tag, name):
 
 def _parse_attendance_form(html):
     """Достаёт поля формы «Присутствовал/Опоздал/Не был» со страницы attendance.php."""
-    if _HAS_BS4:
+    bs4_cls = _get_bs4()
+    if bs4_cls is not None:
         try:
-            soup = BeautifulSoup(html, 'lxml')
+            soup = bs4_cls(html, 'lxml')
             form = None
             for f in soup.find_all('form'):
                 if 'attendance.php' in (f.get('action') or ''):
@@ -965,10 +981,11 @@ def _parse_gradebook_bs4(html: str) -> dict:
     Колонка оценки определяется по заголовку таблицы, а не «первое
     число справа»: иначе вес работы или процент становились оценкой.
     """
-    if not _HAS_BS4:
+    bs4_cls = _get_bs4()
+    if bs4_cls is None:
         return {}
     try:
-        soup = BeautifulSoup(html, 'lxml')
+        soup = bs4_cls(html, 'lxml')
     except Exception as e:
         _log_error("bs4: failed to parse gradebook", exc=e)
         return {}
@@ -1090,7 +1107,7 @@ def _parse_gradebook_regex(html: str) -> dict:
 
 def _parse_gradebook(html: str) -> dict:
     """Пытается BS4, падает на регэксп."""
-    if _HAS_BS4:
+    if _get_bs4() is not None:
         parsed = _parse_gradebook_bs4(html)
         # Если BS4 вернул пусто, а регэксп что-то находит — вероятно,
         # вёрстка нестандартная. Не смешиваем результаты: если BS4

@@ -1,5 +1,13 @@
 import os
 import sys
+
+# Лёгкий дочерний режим UI-окна (только WebView2, без Flask/Waitress/БД/фоновых потоков).
+# При закрытии окна крестиком этот процесс завершается и освобождает всю память WebView2,
+# пока родительский процесс продолжает работать в трее (уведомления, автообновления, сервер).
+if "--ui-window" in sys.argv:
+    from Prilozhtnie import desktop as _ezh_desktop
+    raise SystemExit(_ezh_desktop.run_ui_child_from_argv(sys.argv[1:]))
+
 import base64
 import subprocess
 import tempfile
@@ -361,14 +369,14 @@ def _ensure_db_initialized():
 @app.before_request
 def _start_request_timer():
     path = request.path or ""
-    if path.startswith("/api/") and path != "/api/dev/logs":
+    if path.startswith("/api/") and path not in ("/api/dev/logs", "/api/dev/logs/clear"):
         g._ezh_req_start = time.monotonic()
 
 
 @app.after_request
 def _record_api_action_log(response):
     path = request.path or ""
-    if not path.startswith("/api/") or path == "/api/dev/logs":
+    if not path.startswith("/api/") or path in ("/api/dev/logs", "/api/dev/logs/clear"):
         return response
     try:
         from blueprints.api_core import record_server_log, sanitize_log_query

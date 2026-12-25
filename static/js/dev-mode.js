@@ -223,11 +223,46 @@
         renderDevLogsPanel();
     }
 
-    function clearDevLogs() {
+    async function clearDevLogs() {
         _logs = [];
+        _serverLogs = [];
+        _serverMeta = null;
         _saveStoredLogs(true);
         _updateDevBadgeCount();
         renderDevLogsPanel();
+        if (!isDevModeEnabled()) return;
+        if (typeof isAppLocked === 'function' && isAppLocked()) return;
+        try {
+            const headers = Object.assign(
+                { 'Content-Type': 'application/json' },
+                (typeof authHeaders === 'function') ? authHeaders() : {}
+            );
+            const resp = await fetch('/api/dev/logs/clear', { method: 'POST', headers });
+            if (!resp.ok) {
+                if (typeof showUpdateNotification === 'function') {
+                    showUpdateNotification('Не удалось очистить логи сервера');
+                }
+                fetchServerDevLogs();
+                return;
+            }
+            const data = await resp.json().catch(() => ({}));
+            _serverMeta = {
+                version: data.version || '',
+                logExists: false,
+                totalLines: 0,
+                totalEntries: 0,
+                totalActions: 0,
+                uptimeSec: 0,
+            };
+            renderDevLogsPanel();
+            if (typeof showUpdateNotification === 'function') {
+                showUpdateNotification('🗑 Клиентские и серверные логи очищены');
+            }
+        } catch (e) {
+            if (typeof showUpdateNotification === 'function') {
+                showUpdateNotification('Не удалось очистить логи сервера');
+            }
+        }
     }
 
     function _getCombinedEntries() {

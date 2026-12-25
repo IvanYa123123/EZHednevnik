@@ -464,6 +464,9 @@ async function renderCalendar() {
     }
 
     if (expandedDayDateStr) rebalanceDayText(expandedDayDateStr);
+    if (typeof window.ensureNewYearSnowmen === 'function') {
+        window.ensureNewYearSnowmen();
+    }
 }
 
 // ============================================================

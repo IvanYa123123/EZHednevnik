@@ -11,7 +11,6 @@ from datetime import date, timedelta
 
 import requests
 from flask import Blueprint, jsonify, request
-from lxml import html as lxml_html
 
 from . import runtime
 from .extensions import limiter
@@ -160,6 +159,7 @@ def _load_locations_from_site():
     s = _session()
     r = s.get(LOCATIONS_URL, timeout=(10, 25))
     r.raise_for_status()
+    from lxml import html as lxml_html
     doc = lxml_html.fromstring(r.content)
 
     seen = set()

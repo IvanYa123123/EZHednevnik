@@ -3777,6 +3777,11 @@ body.app-locked > *:not(#appLockOverlay) {
     animation: animFadeUp 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
+#appUpdateBannerBody {
+    white-space: pre-line;
+    line-height: 1.45;
+}
+
 /* ============================================================
    ПАНЕЛЬ РАЗРАБОТЧИКА (ЛОГИ И ОШИБКИ)
    ============================================================ */

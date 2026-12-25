@@ -829,6 +829,46 @@ class AppLockAndAttendanceLinkTests(unittest.TestCase):
                 runtime.DB_FILE = old_db
                 db._db_ready = old_ready
 
+    def test_clear_dev_logs_clears_buffer_and_files(self):
+        import app as main_app
+        from blueprints import api_core, db, runtime
+        with tempfile.TemporaryDirectory() as tmp:
+            old_data_dir = runtime.DATA_DIR
+            old_db = runtime.DB_FILE
+            old_ready = db._db_ready
+            try:
+                runtime.DATA_DIR = tmp
+                runtime.DB_FILE = os.path.join(tmp, "ezh.db")
+                db._db_ready = False
+                db.ensure_db_initialized()
+                log1 = os.path.join(tmp, "moodle_errors.log")
+                log2 = os.path.join(tmp, "moodle_errors.log.1")
+                with open(log1, "w", encoding="utf-8") as f:
+                    f.write("[2026-12-25 12:00:00] test error\n  boom\n")
+                with open(log2, "w", encoding="utf-8") as f:
+                    f.write("[2026-12-24 12:00:00] older error\n")
+                api_core.record_server_log("api", "server-api", "GET /api/test → HTTP 200")
+                client = main_app.app.test_client()
+                headers = self._token_headers()
+
+                resp_clear = client.post("/api/dev/logs/clear", headers=headers)
+                self.assertEqual(resp_clear.status_code, 200)
+                cleared = resp_clear.get_json()
+                self.assertTrue(cleared["ok"])
+                self.assertFalse(os.path.exists(log1))
+                self.assertFalse(os.path.exists(log2))
+
+                resp_get = client.get("/api/dev/logs", headers=headers)
+                self.assertEqual(resp_get.status_code, 200)
+                data = resp_get.get_json()
+                self.assertFalse(data["log_exists"])
+                self.assertEqual(data["total_entries"], 0)
+                self.assertEqual(data["total_actions"], 0)
+            finally:
+                runtime.DATA_DIR = old_data_dir
+                runtime.DB_FILE = old_db
+                db._db_ready = old_ready
+
 
 if __name__ == "__main__":
     unittest.main()
