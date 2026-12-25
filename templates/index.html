@@ -1,0 +1,1921 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="ezh-desktop" content="{{ '1' if desktop_mode else '0' }}">
+    <meta name="ezh-app-locked" content="{{ '1' if app_locked else '0' }}">
+    <title>Ежедневник СевГУ</title>
+
+    <script nonce="{{ csp_nonce }}">
+    (function () {
+        try {
+            var t = localStorage.getItem('theme') || 'light';
+            document.documentElement.setAttribute('data-theme', t);
+            document.documentElement.setAttribute('data-bs-theme', (t === 'dark' || t === 'oled' || t === 'oled-warm') ? 'dark' : 'light');
+            if (t === 'custom') {
+                var raw = localStorage.getItem('customTheme');
+                if (raw) {
+                    var d = JSON.parse(raw);
+                    if (d && d.colors) {
+                        for (var k in d.colors) {
+                            document.documentElement.style.setProperty(k, d.colors[k]);
+                        }
+                    }
+                }
+            }
+        } catch (e) {}
+    })();
+    </script>
+
+    <link href="/vendor/bootstrap.min.css?v={{ app_version }}" rel="stylesheet"
+          onerror="this.onerror=null;this.href='https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css';">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Bangers&family=Caveat:wght@600;700&family=M+PLUS+Rounded+1c:wght@500;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+    <noscript><link href="https://fonts.googleapis.com/css2?family=Bangers&family=Caveat:wght@600;700&family=M+PLUS+Rounded+1c:wght@500;700;800&display=swap" rel="stylesheet"></noscript>
+    <link href="/static/css/style.css?v={{ app_version }}" rel="stylesheet">
+    <link href="/static/css/fixes.css?v={{ app_version }}" rel="stylesheet">
+    <link href="/static/css/hedgehog.css?v={{ app_version }}" rel="stylesheet">
+    <link href="/static/css/teachers.css?v={{ app_version }}" rel="stylesheet">
+    <link href="/static/css/animations.css?v={{ app_version }}" rel="stylesheet">
+    <link href="/static/css/sleep-mode.css?v={{ app_version }}" rel="stylesheet">
+    <script src="/vendor/chart.umd.min.js?v={{ app_version }}"
+            onerror="document.write('&lt;script src=&quot;https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js&quot;&gt;&lt;\/script&gt;')"></script>
+</head>
+<body class="{{ 'app-locked' if app_locked else '' }}">
+
+{% if app_locked %}
+<div id="appLockOverlay" class="app-lock-overlay" role="dialog" aria-modal="true" aria-labelledby="appLockOverlayTitle">
+    <div class="app-lock-card shadow-lg">
+        <div class="app-lock-icon" aria-hidden="true">🔒</div>
+        <h5 id="appLockOverlayTitle" class="fw-bold mb-1">Вход защищён паролем</h5>
+        <p class="small text-muted mb-3">Введите пароль, чтобы открыть Ежедневник СевГУ</p>
+        <form id="appLockUnlockForm" novalidate>
+            <input type="password" class="form-control" id="appLockUnlockInput"
+                   placeholder="Пароль" autocomplete="current-password" required>
+            <div id="appLockUnlockError" class="text-danger small mt-2 d-none"></div>
+            <button type="submit" id="appLockUnlockBtn" class="btn btn-primary w-100 fw-bold mt-3">
+                Разблокировать
+            </button>
+        </form>
+    </div>
+</div>
+{% endif %}
+
+<div id="updateNotification" class="position-fixed bottom-0 end-0 p-3" style="z-index: 11000; display: none;">
+    <div class="bg-success text-white px-4 py-2 rounded shadow-sm fw-bold d-flex align-items-center gap-2" style="opacity: 0.95;">
+        <span style="font-size: 1.2em;">🔄</span>
+        <span id="updateNotificationText">Расписание обновлено</span>
+    </div>
+</div>
+
+<div id="appUpdateBanner" class="app-update-banner d-none" role="status" aria-live="polite">
+    <div class="d-flex align-items-start justify-content-between gap-2 mb-1">
+        <div class="fw-bold small" id="appUpdateBannerTitle">Доступно обновление</div>
+        <button type="button" class="btn-close btn-close-sm" aria-label="Скрыть" onclick="dismissUpdateBanner()"></button>
+    </div>
+    <div class="small text-muted mb-2" id="appUpdateBannerBody"></div>
+    <div class="d-flex gap-2">
+        <button type="button" class="btn btn-primary btn-sm flex-fill fw-bold" id="appUpdateBannerAction" onclick="startOrInstallUpdate()">Обновить</button>
+        <button type="button" class="btn btn-outline-secondary btn-sm fw-bold" onclick="dismissUpdateBanner()">Позже</button>
+    </div>
+</div>
+
+<div id="undoBar" style="display: none;">
+    <span id="undoBarText">Заметка удалена</span>
+    <button type="button" id="undoBarBtn">Отменить</button>
+</div>
+
+<div id="globalLoader" style="display: none;">
+    <svg class="hh-preloader" viewBox="0 0 100 100" width="100" height="100" xmlns="http://www.w3.org/2000/svg" aria-label="Загрузка...">
+      <ellipse class="hh-shadow" cx="50" cy="80" rx="26" ry="4.5" fill="var(--hh-dark, #1f2937)" />
+      <path class="hh-dust-1" d="M 44,83 L 58,83" fill="none" stroke="var(--hh-stroke, #2a1505)" stroke-width="2" />
+      <path class="hh-dust-2" d="M 38,87 L 48,87" fill="none" stroke="var(--hh-stroke, #2a1505)" stroke-width="1.6" />
+      <circle class="hh-puff" cx="20" cy="76" r="2.5" fill="var(--hh-stroke, #2a1505)" opacity="0" />
+      <circle class="hh-puff-2" cx="30" cy="80" r="1.5" fill="var(--hh-stroke, #2a1505)" opacity="0" />
+      <g class="hh-state-ball">
+        <g class="hh-ball-spinner">
+          <path d="M 69.3,52.8 L 75.9,56.2 L 69.3,63.2 L 73.4,69.4 L 64.1,72.1 L 64.5,79.6 L 55.2,77.3 L 51.8,83.9 L 44.8,77.3 L 38.6,81.4 L 35.9,72.1 L 28.4,72.5 L 30.7,63.2 L 24.1,59.8 L 30.7,52.8 L 26.6,46.6 L 35.9,43.9 L 35.5,36.4 L 44.8,38.7 L 48.2,32.1 L 55.2,38.7 L 61.4,34.6 L 64.1,43.9 L 71.6,43.5 Z" fill="var(--hh-quills, #6b3f1a)" stroke="var(--hh-stroke, #2a1505)" stroke-width="2.4" />
+          <path d="M 43,43 Q 50,39 57,44 M 61,51 Q 65,58 60,65 M 55,71 Q 48,75 41,70 M 36,63 Q 33,55 38,48" fill="none" stroke="var(--hh-stroke, #2a1505)" stroke-width="2" />
+          <circle cx="50" cy="58" r="9" fill="var(--hh-body-shade, #dcb87c)" stroke="var(--hh-stroke, #2a1505)" stroke-width="2" />
+          <path d="M 45.5,55 C 48.5,51.5 54.5,53.5 53.5,59 C 52.5,62.5 47,62.5 46,59" fill="none" stroke="var(--hh-stroke, #2a1505)" stroke-width="2" />
+        </g>
+      </g>
+      <g class="hh-state-run">
+        <g class="hh-runner-bounce">
+          <g class="hh-leg-2" style="transform-origin: 39px 68px;"><ellipse cx="39" cy="73.5" rx="3.2" ry="5" fill="var(--hh-body-shade, #dcb87c)" stroke="var(--hh-stroke, #2a1505)" stroke-width="2" /></g>
+          <g class="hh-leg-4" style="transform-origin: 59px 68px;"><ellipse cx="59" cy="73.5" rx="3.2" ry="5" fill="var(--hh-body-shade, #dcb87c)" stroke="var(--hh-stroke, #2a1505)" stroke-width="2" /></g>
+          <path d="M 59,39 C 51,32 41,32 34,35 L 38,39 C 30,38 22,42 17,47 L 24,50 C 18,52 14,56 12,61 L 21,62 C 17,65 16,68 15,71 C 22,72 28,70 34,68 Z" fill="var(--hh-quills, #6b3f1a)" stroke="var(--hh-stroke, #2a1505)" stroke-width="2.4" />
+          <path d="M 25,66 C 31,73 54,73 66,68 C 73,65 80,60 84,55 C 80,49 70,43 58,39 C 44,39 30,52 25,66 Z" fill="var(--hh-body, #f5d9a8)" />
+          <path d="M 26,65 C 34,69 55,69 67,63 C 73,60 78,57 82,54 C 78,60 72,65 65,68 C 53,73 32,72 26,65 Z" fill="var(--hh-body-shade, #dcb87c)" />
+          <path d="M 24,67 C 31,73 54,73 66,68 C 73,65 80,60 84,55 C 80,49 70,43 58,39" fill="none" stroke="var(--hh-stroke, #2a1505)" stroke-width="2.4" />
+          <path d="M 59,39 L 52,45 L 55,49 L 45,53 L 49,58 L 38,61 L 42,66 L 24,67 C 24,52 40,38 59,39 Z" fill="var(--hh-quills, #6b3f1a)" />
+          <path d="M 59,39 L 52,45 L 55,49 L 45,53 L 49,58 L 38,61 L 42,66 L 24,67 M 44,43 C 37,44 31,47 27,51 M 39,52 C 33,53 28,56 24,60" fill="none" stroke="var(--hh-stroke, #2a1505)" stroke-width="2.2" />
+          <g class="hh-ear">
+            <ellipse cx="52" cy="46" rx="5" ry="6" transform="rotate(-15 52 46)" fill="var(--hh-body, #f5d9a8)" stroke="var(--hh-stroke, #2a1505)" stroke-width="2.2" />
+            <ellipse cx="52" cy="46.5" rx="2.5" ry="3.2" transform="rotate(-15 52 46.5)" fill="var(--hh-body-shade, #dcb87c)" />
+          </g>
+          <circle cx="67.5" cy="52" r="3.5" fill="var(--hh-dark, #1f2937)" />
+          <circle cx="68.7" cy="50.8" r="1.3" fill="var(--hh-body, #f5d9a8)" />
+          <ellipse cx="66" cy="58" rx="3.2" ry="1.7" fill="var(--hh-body-shade, #dcb87c)" />
+          <path d="M 70.5,58.5 Q 73.5,61 76,58" fill="none" stroke="var(--hh-stroke, #2a1505)" stroke-width="1.8" />
+          <ellipse cx="84.5" cy="54.5" rx="3.4" ry="2.6" transform="rotate(-10 84.5 54.5)" fill="var(--hh-dark, #1f2937)" stroke="var(--hh-stroke, #2a1505)" stroke-width="1.5" />
+          <g class="hh-leg-1" style="transform-origin: 33px 68px;"><ellipse cx="33" cy="74" rx="3.4" ry="5.2" fill="var(--hh-body, #f5d9a8)" stroke="var(--hh-stroke, #2a1505)" stroke-width="2.2" /></g>
+          <g class="hh-leg-3" style="transform-origin: 53px 68px;"><ellipse cx="53" cy="74" rx="3.4" ry="5.2" fill="var(--hh-body, #f5d9a8)" stroke="var(--hh-stroke, #2a1505)" stroke-width="2.2" /></g>
+        </g>
+      </g>
+    </svg>
+    <div id="loaderText" class="mt-3 fw-bold text-secondary fs-5">Загрузка...</div>
+</div>
+
+<div class="container-fluid p-3">
+    <!-- ИДЕАЛЬНАЯ ШАПКА -->
+    <div class="controls-header bg-white py-2 px-3 rounded shadow-sm border mb-3 position-relative">
+        <div class="row align-items-center g-2">
+            
+            <!-- Левая колонка: только логотип -->
+            <div class="col-12 col-md-4 d-flex align-items-center">
+                <h5 class="mb-0 fw-bold d-flex align-items-center brand-title" style="color: var(--accent); letter-spacing: -0.5px;">
+                    <span class="ezh-logo-wrap" title="Прыгнуть">
+                        <span id="ezh-logo" style="font-size: 2.2rem; line-height: 0.5; margin-right: 0px; margin-left: -5px; display: inline-block; transition: transform 0.05s linear; transform-origin: center;">🦔</span>
+                    </span>
+                    <span>дневник</span>
+                    <span id="app-mode-badge" class="app-mode-badge-stylish basic-mode ms-2" title="Нажмите для входа в Еж Про" onclick="openMoodleModal()">Basic</span>
+                </h5>
+            </div>
+
+            <!-- Центральная колонка: статус -->
+            <div class="col-12 col-md-4 text-center">
+                <div class="small schedule-status" id="scheduleStatus" style="margin-top: 0;"></div>
+            </div>
+
+            <!-- Правая колонка: поиск, настройки, сегодня, неделя -->
+            <div class="col-12 col-md-4 d-flex align-items-center justify-content-end gap-2 mt-2 flex-nowrap">
+                <!-- Умный поиск -->
+                <div class="header-search-wrap" title="Глобальный поиск">
+                    <span class="header-search-icon">🔍</span>
+                    <input type="text" id="globalSearchInput"
+                           placeholder="Поиск..."
+                           autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
+                </div>
+
+                <button class="btn btn-outline-secondary fw-bold shadow-sm header-icon-btn" onclick="openSettingsModal()" title="Настройки">&#9881;&#65039;</button>
+
+                <button class="btn btn-outline-primary btn-sm fw-bold shadow-sm flex-shrink-0" onclick="goToToday()">Сегодня</button>
+                <div class="dropdown flex-shrink-0">
+                    <button class="btn btn-outline-primary btn-sm dropdown-toggle fw-bold shadow-sm" type="button" id="weekDropdownBtn" data-bs-toggle="dropdown" aria-expanded="false" style="min-width: 220px;">
+                        📅 Неделя
+                    </button>
+                    <ul class="dropdown-menu scrollable-weeks shadow-sm border" id="weekDropdownMenu" aria-labelledby="weekDropdownBtn"></ul>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Нижняя строка: Группа слева, синхронизация справа -->
+        <div class="row mt-1">
+            <div class="col-6 text-start">
+                <span id="groupDisplay" class="group-display group-display-empty" title="Аккаунты — нажмите, чтобы сменить или добавить" onclick="openAccountSwitcherModal()">Группа не выбрана</span>
+                <input type="hidden" id="groupSelect" value="">
+                <select id="subgroupSelect" style="display:none;">
+                    <option value="0">Все подгруппы</option>
+                    <option value="1">1 подгруппа</option>
+                    <option value="2">2 подгруппа</option>
+                </select>
+            </div>
+            <div class="col-6 text-end small sync-freshness" id="syncFreshness"></div>
+        </div>
+    </div>
+
+    <!-- ОСНОВНОЙ КОНТЕНТ -->
+    <div class="row">
+        <!-- ЛЕВАЯ КОЛОНКА: КАЛЕНДАРЬ И ГОРИЗОНТАЛЬНЫЕ ВИДЖЕТЫ -->
+        <div class="col-xl-9 col-lg-8 mb-4 main-column">
+            <div class="d-flex flex-column w-100">
+                <div class="calendar-nav-row">
+                    <div class="nav-side">
+                        <button class="nav-arrow" onclick="navigatePrev()">&#10094;</button>
+                    </div>
+                    <div class="calendar-grid flex-grow-1" id="calendar"></div>
+                    <div class="nav-side">
+                        <button class="nav-arrow" onclick="navigateNext()">&#10095;</button>
+                    </div>
+                </div>
+
+                <!-- СЕКЦИИ ДРУЗЕЙ И ПРЕПОДАВАТЕЛЕЙ -->
+                <div id="mainColumnSections">
+                    <div id="friendsSection" data-draggable-section>
+                        <div class="mt-2 text-start d-flex align-items-center flex-wrap gap-2 mb-2 bg-white p-2 rounded shadow-sm border" id="friendsControlsPanel">
+                            <span class="section-drag-handle" title="Перетащить раздел">⋮⋮</span>
+                            <button class="btn btn-sm btn-outline-secondary fw-bold header-icon-btn" id="switchTabToTeachersBtn" onclick="switchFriendsTeachersTab('teachers')" title="Переключиться на преподавателей" style="display: none;">🎓</button>
+                            <button class="btn btn-sm btn-outline-primary fw-bold" onclick="showAddFriendModal()">+ Добавить друга</button>
+                            <div class="vr mx-1"></div>
+                            <div class="dropdown d-flex align-items-center">
+                                <button class="btn btn-sm btn-primary text-white dropdown-toggle fw-bold shadow-sm"
+                                        type="button" data-bs-toggle="dropdown" data-bs-auto-close="outside"
+                                        data-bs-popper-config='{"placement":"bottom-start"}'>Кого показывать?</button>
+                                <div id="friendsLoader" class="spinner-border spinner-border-sm text-primary ms-2" role="status" style="display: none;"></div>
+                                <ul class="dropdown-menu shadow-sm border-0" id="friendTogglesDropdown" style="min-width: 250px;"></ul>
+                            </div>
+                            <div class="ms-auto d-flex gap-1">
+                                <button class="btn btn-sm btn-outline-secondary fw-bold header-icon-btn" onclick="rotateFriendsRight()" title="Прокрутить: последний → в начало">⇅</button>
+                            </div>
+                        </div>
+                        <div class="friends-list-wrapper">
+                            <div class="friends-nav-btn friends-nav-prev" id="friendsNavPrev"><button class="nav-arrow" onclick="navigatePrev()">&#10094;</button></div>
+                            <div class="friends-nav-btn friends-nav-next" id="friendsNavNext"><button class="nav-arrow" onclick="navigateNext()">&#10095;</button></div>
+                            <div id="friendsCalendarsContainer" class="d-flex flex-column gap-3 mb-4"></div>
+                        </div>                    </div>
+
+                    <div id="teachersSection" data-draggable-section>
+                        <div class="mt-2 text-start d-flex align-items-center flex-wrap gap-2 mb-2 bg-white p-2 rounded shadow-sm border" id="teachersControlsPanel">
+                            <span class="section-drag-handle" title="Перетащить раздел">⋮⋮</span>
+                            <button class="btn btn-sm btn-outline-secondary fw-bold header-icon-btn" id="switchTabToFriendsBtn" onclick="switchFriendsTeachersTab('friends')" title="Переключиться на друзей" style="display: none;">👥</button>
+                            <button class="btn btn-sm btn-outline-secondary fw-bold header-icon-btn" id="switchTabToRoomBtn" onclick="switchTeacherMainTab('room')" title="Переключиться на аудитории" style="display: none;">🚪</button>
+                            <button class="btn btn-sm btn-outline-primary fw-bold" onclick="showAddTeacherModal()">+ Добавить преподавателя</button>
+                            <div class="vr mx-1"></div>
+                            <div class="dropdown d-flex align-items-center">
+                                <button class="btn btn-sm btn-primary text-white dropdown-toggle fw-bold shadow-sm"
+                                        type="button" data-bs-toggle="dropdown" data-bs-auto-close="outside"
+                                        data-bs-popper-config='{"placement":"bottom-start"}'>Кого показывать?</button>
+                                <div id="teachersLoader" class="spinner-border spinner-border-sm text-primary ms-2" role="status" style="display: none;"></div>
+                                <ul class="dropdown-menu shadow-sm border-0" id="teacherTogglesDropdown" style="min-width: 250px;"></ul>
+                            </div>
+                            <div class="ms-auto d-flex gap-1">
+                                <button class="btn btn-sm btn-outline-secondary fw-bold header-icon-btn" onclick="rotateTeachersRight()" title="Прокрутить: последний → в начало">⇅</button>
+                            </div>
+                        </div>
+                        <div class="friends-list-wrapper" id="teachersListWrapper">
+                            <div class="friends-nav-btn friends-nav-prev" id="teachersNavPrev"><button class="nav-arrow" onclick="navigatePrev()">&#10094;</button></div>
+                            <div class="friends-nav-btn friends-nav-next" id="teachersNavNext"><button class="nav-arrow" onclick="navigateNext()">&#10095;</button></div>
+                            <div id="teachersCalendarsContainer" class="d-flex flex-column gap-3 mb-4"></div>
+                        </div>
+                    </div>
+
+                    <div id="roomSection" data-draggable-section style="display: none;">
+                        <div class="mt-2 text-start d-flex align-items-center flex-wrap gap-2 mb-2 bg-white p-2 rounded shadow-sm border" id="roomControlsPanel">
+                            <span class="section-drag-handle" title="Перетащить раздел">⋮⋮</span>
+                            <button class="btn btn-sm btn-outline-secondary fw-bold header-icon-btn" id="switchRoomToTeachersBtn" onclick="switchTeacherMainTab('teachers')" title="Переключиться на коллег">🎓</button>
+                            <button class="btn btn-sm btn-outline-primary fw-bold" onclick="openRoomPicker()">+ Добавить аудиторию</button>
+                            <div class="vr mx-1"></div>
+                            <div class="dropdown d-flex align-items-center">
+                                <button class="btn btn-sm btn-primary text-white dropdown-toggle fw-bold shadow-sm"
+                                        type="button" data-bs-toggle="dropdown" data-bs-auto-close="outside"
+                                        data-bs-popper-config='{"placement":"bottom-start"}'>Кого показывать?</button>
+                                <ul class="dropdown-menu shadow-sm border-0" id="roomTogglesDropdown" style="min-width: 250px;"></ul>
+                            </div>
+                            <div class="ms-auto d-flex gap-1 align-items-center">
+                                <button class="btn btn-sm btn-outline-secondary fw-bold" onclick="refreshRoomSchedules()" title="Обновить расписание аудиторий">↻</button>
+                            </div>
+                        </div>
+                        <div class="friends-list-wrapper" id="roomsListWrapper">
+                            <div class="friends-nav-btn friends-nav-prev" id="roomsNavPrev"><button class="nav-arrow" onclick="navigatePrev()">&#10094;</button></div>
+                            <div class="friends-nav-btn friends-nav-next" id="roomsNavNext"><button class="nav-arrow" onclick="navigateNext()">&#10095;</button></div>
+                            <div id="roomsCalendarsContainer" class="d-flex flex-column gap-3 mb-4"></div>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Виджеты, которые переносятся под календарь -->
+                <div id="underCalendarWidgetsZone"></div>
+            </div>
+        </div>
+
+        <!-- ПРАВАЯ КОЛОНКА: ВЕРТИКАЛЬНЫЕ ВИДЖЕТЫ -->
+        <div class="col-xl-3 col-lg-4 sidebar-column">
+            <div id="rightWidgetsZone" class="sticky-top d-flex flex-column gap-3" style="top: 15px;">
+
+                <div id="widgetsEmptyState" class="widgets-empty-card" style="display: none;">
+                    <button type="button" class="widgets-empty-btn" onclick="openWidgetsSettingsWithHedgehog(this)" title="Открыть настройки виджетов">
+                        <span class="widgets-empty-plus" aria-hidden="true">＋</span>
+                        <span class="widgets-empty-label">Добавить виджеты</span>
+                    </button>
+                </div>
+
+                <div class="widget-card" id="widgetMiniCalCard" data-draggable-widget>
+                    <div class="widget-header">
+                        <span class="widget-drag-handle" title="Перетащить">⋮⋮</span>
+                        <h6 class="widget-title">📅 <span id="miniCalendarTitle">—</span></h6>
+                        <div class="widget-header-actions">
+                            <button class="btn btn-sm btn-light py-0 px-2 fw-bold" onclick="miniCalPrevMonth()" title="Предыдущий месяц">‹</button>
+                            <button class="btn btn-sm btn-light py-0 px-2 fw-bold" onclick="miniCalToday()" title="К текущему месяцу">●</button>
+                            <button class="btn btn-sm btn-light py-0 px-2 fw-bold" onclick="miniCalNextMonth()" title="Следующий месяц">›</button>
+                            <button class="widget-close-btn" onclick="hideWidget('widgetMiniCalCard', 'settingsToggleWidgetMiniCal')" title="Скрыть">✕</button>
+                        </div>
+                    </div>
+                    <div class="mini-cal-body-row">
+                        <div id="miniCalendarBody" class="mini-calendar"></div>
+                        <div class="mini-cal-events" id="miniCalEvents"></div>
+                    </div>
+                </div>
+
+                <div class="widget-card weather-widget-card" id="widgetWeatherCard" data-draggable-widget>
+                    <div class="widget-header">
+                        <span class="widget-drag-handle" title="Перетащить">⋮⋮</span>
+                        <h6 class="widget-title">🌤️ Погода <button type="button" class="weather-city-label" id="weatherCityLabel" onclick="openWeatherCitySettings()" title="Изменить город в настройках">Севастополь</button></h6>
+                        <div class="widget-header-actions">
+                            <button class="widget-close-btn" onclick="hideWidget('widgetWeatherCard', 'settingsToggleWidgetWeather')" title="Скрыть">✕</button>
+                        </div>
+                    </div>
+                    <div class="weather-body" id="weatherBody">
+                        <div class="weather-loading">Загрузка прогноза…</div>
+                    </div>
+                </div>
+
+                <div class="widget-card" id="widgetGlobalCard" data-draggable-widget>
+                    <div class="widget-header">
+                        <span class="widget-drag-handle" title="Перетащить">⋮⋮</span>
+                        <h6 class="widget-title clickable" onclick="showStats()">Остаток пар</h6>
+                        <div class="widget-header-actions">
+                            <button class="widget-close-btn" onclick="hideWidget('widgetGlobalCard', 'settingsToggleWidgetGlobal')" title="Скрыть">✕</button>
+                        </div>
+                    </div>
+                    <div class="widget-body-row">
+                        <div class="widget-canvas-wrap" id="globalStatsBody" onclick="showStats()" title="Подробнее">
+                            <canvas id="globalStatsChart"></canvas>
+                        </div>
+                        <div class="widget-details-wrap" id="globalStatsDetails"></div>
+                    </div>
+                </div>
+
+                <div class="widget-card teacher-only-widget" id="widgetTeachingLoadCard" data-draggable-widget>
+                    <div class="widget-header">
+                        <span class="widget-drag-handle" title="Перетащить">⋮⋮</span>
+                        <h6 class="widget-title">Нагрузка за неделю</h6>
+                        <div class="widget-header-actions">
+                            <button class="widget-close-btn" onclick="hideWidget('widgetTeachingLoadCard', 'settingsToggleWidgetTeachingLoad')" title="Скрыть">✕</button>
+                        </div>
+                    </div>
+                    <div class="teaching-load-inline">
+                    <div class="teaching-load-grid">
+                        <div class="teaching-load-cell">
+                            <div class="teaching-load-num" id="teachingLoadHours">—</div>
+                            <div class="teaching-load-label">часов</div>
+                        </div>
+                        <div class="teaching-load-cell">
+                            <div class="teaching-load-num" id="teachingLoadPairs">—</div>
+                            <div class="teaching-load-label">пар</div>
+                        </div>
+                        <div class="teaching-load-cell">
+                            <div class="teaching-load-num" id="teachingLoadGaps">—</div>
+                            <div class="teaching-load-label">окон</div>
+                        </div>
+                        <div class="teaching-load-cell">
+                            <div class="teaching-load-num" id="teachingLoadSubjects">—</div>
+                            <div class="teaching-load-label">дисциплин</div>
+                        </div>
+                    </div>
+                    <div class="teaching-load-detail" id="teachingLoadDetail"></div>
+                    </div>
+                </div>
+
+                <div class="widget-card teacher-only-widget" id="widgetRoomOccupancyCard" data-draggable-widget>
+                    <div class="widget-header">
+                        <span class="widget-drag-handle" title="Перетащить">⋮⋮</span>
+                        <h6 class="widget-title">Занятость аудиторий</h6>
+                        <div class="widget-header-actions">
+                            <button class="btn btn-sm btn-light py-0 px-2 fw-bold" onclick="openRoomPicker()" title="Выбрать аудитории">＋</button>
+                            <button class="btn btn-sm btn-light py-0 px-2 fw-bold" onclick="refreshRoomOccupancy()" title="Обновить">↻</button>
+                            <button class="widget-close-btn" onclick="hideWidget('widgetRoomOccupancyCard', 'settingsToggleWidgetRoomOccupancy')" title="Скрыть">✕</button>
+                        </div>
+                    </div>
+                    <div class="room-occupancy-body" id="roomOccupancyBody"></div>
+                </div>
+
+                <div class="widget-card" id="widgetLabsCard" data-draggable-widget>
+                    <div class="widget-header">
+                        <span class="widget-drag-handle" title="Перетащить">⋮⋮</span>
+                        <h6 class="widget-title clickable" onclick="showLabs()">Статистика сдач</h6>
+                        <div class="widget-header-actions">
+                            <button class="widget-close-btn" onclick="hideWidget('widgetLabsCard', 'settingsToggleWidgetLabs')" title="Скрыть">✕</button>
+                        </div>
+                    </div>
+                    <div class="widget-body-row">
+                        <div class="widget-canvas-wrap" id="labStatsBody" onclick="showLabs()" title="Подробнее">
+                            <canvas id="labStatsChart"></canvas>
+                        </div>
+                        <div class="widget-details-wrap" id="labStatsDetails"></div>
+                    </div>
+                </div>
+
+                <div class="widget-card" id="widgetSuggestionsCard" data-draggable-widget>
+                    <div class="widget-header">
+                        <span class="widget-drag-handle" title="Перетащить">⋮⋮</span>
+                        <h6 class="widget-title">Предложения</h6>
+                        <div class="widget-header-actions">
+                            <button class="widget-close-btn" onclick="hideWidget('widgetSuggestionsCard', 'settingsToggleWidgetSuggestions')" title="Скрыть">✕</button>
+                        </div>
+                    </div>
+                    <div class="mb-2">
+                        <div class="form-check form-switch" style="font-size: 0.78em;">
+                            <input class="form-check-input" type="checkbox" id="suggestOnlyOwnGroups" onchange="renderSuggestions(true)">
+                            <label class="form-check-label text-muted" for="suggestOnlyOwnGroups">Сдача только на своих парах</label>
+                        </div>
+                    </div>
+
+                    <div class="suggestions-nav-row" id="suggestionsNavRow" style="display: none;">
+                        <button type="button" class="btn btn-sm btn-light py-0 px-2 fw-bold" onclick="suggestionsPrev()">‹</button>
+                        <span class="suggestions-counter" id="suggestionsCounter">1 / 1</span>
+                        <button type="button" class="btn btn-sm btn-light py-0 px-2 fw-bold" onclick="suggestionsNext()">›</button>
+                    </div>
+
+                    <div id="suggestionsContent" class="suggestions-list">
+                        <div class="text-muted small text-center py-2">Анализ...</div>
+                    </div>
+                </div>
+
+                <div class="widget-card" id="widgetPacingCard" data-draggable-widget>
+                    <div class="widget-header">
+                        <span class="widget-drag-handle" title="Перетащить">⋮⋮</span>
+                        <h6 class="widget-title">Темп сдачи лаб</h6>
+                        <div class="widget-header-actions">
+                            <button class="widget-close-btn" onclick="hideWidget('widgetPacingCard', 'settingsToggleWidgetPacing')" title="Скрыть">✕</button>
+                        </div>
+                    </div>
+                    <div id="labPacingBody" style="max-height: 340px; overflow-y: auto;">
+                        <div class="pacing-mode-switch" title="Что показывать в знаменателе">
+                            <span>Нужно сейчас</span>
+                            <div class="form-check form-switch m-0 p-0" style="min-height:auto;">
+                                <input class="form-check-input m-0" type="checkbox" role="switch" id="pacingModeToggle" onchange="toggleLabPacingMode(this.checked)">
+                            </div>
+                            <span>Всего сдать</span>
+                        </div>
+                        <div id="labPacingContent"></div>
+                    </div>
+                </div>
+
+                <div class="widget-card" id="widgetNotesCard1" data-draggable-widget>
+                    <div class="widget-header">
+                        <span class="widget-drag-handle" title="Перетащить">⋮⋮</span>
+                        <h6 class="widget-title">📝 Заметки</h6>
+                        <div class="widget-header-actions">
+                            <button class="widget-close-btn" onclick="hideWidget('widgetNotesCard1', 'settingsToggleWidgetNotes1')" title="Скрыть">✕</button>
+                        </div>
+                    </div>
+                    <div class="note-editor" id="notesWidgetText1" contenteditable="true" data-placeholder="Что-нибудь важное..."></div>
+                </div>
+
+                <div class="widget-card" id="widgetNotesCard2" data-draggable-widget style="display: none;">
+                    <div class="widget-header">
+                        <span class="widget-drag-handle" title="Перетащить">⋮⋮</span>
+                        <h6 class="widget-title">📝 Заметки 2</h6>
+                        <div class="widget-header-actions">
+                            <button class="widget-close-btn" onclick="hideWidget('widgetNotesCard2', 'settingsToggleWidgetNotes2')" title="Скрыть">✕</button>
+                        </div>
+                    </div>
+                    <div class="note-editor" id="notesWidgetText2" contenteditable="true" data-placeholder="Вторая заметка..."></div>
+                </div>
+
+                <div class="widget-card" id="widgetNotesCard3" data-draggable-widget style="display: none;">
+                    <div class="widget-header">
+                        <span class="widget-drag-handle" title="Перетащить">⋮⋮</span>
+                        <h6 class="widget-title">📝 Заметки 3</h6>
+                        <div class="widget-header-actions">
+                            <button class="widget-close-btn" onclick="hideWidget('widgetNotesCard3', 'settingsToggleWidgetNotes3')" title="Скрыть">✕</button>
+                        </div>
+                    </div>
+                    <div class="note-editor" id="notesWidgetText3" contenteditable="true" data-placeholder="Третья заметка..."></div>
+                </div>
+
+                <div class="widget-card" id="widgetNotesCard4" data-draggable-widget style="display: none;">
+                    <div class="widget-header">
+                        <span class="widget-drag-handle" title="Перетащить">⋮⋮</span>
+                        <h6 class="widget-title">📝 Заметки 4</h6>
+                        <div class="widget-header-actions">
+                            <button class="widget-close-btn" onclick="hideWidget('widgetNotesCard4', 'settingsToggleWidgetNotes4')" title="Скрыть">✕</button>
+                        </div>
+                    </div>
+                    <div class="note-editor" id="notesWidgetText4" contenteditable="true" data-placeholder="Четвёртая заметка..."></div>
+                </div>
+
+                <div class="widget-card" id="widgetNotesCard5" data-draggable-widget style="display: none;">
+                    <div class="widget-header">
+                        <span class="widget-drag-handle" title="Перетащить">⋮⋮</span>
+                        <h6 class="widget-title">📝 Заметки 5</h6>
+                        <div class="widget-header-actions">
+                            <button class="widget-close-btn" onclick="hideWidget('widgetNotesCard5', 'settingsToggleWidgetNotes5')" title="Скрыть">✕</button>
+                        </div>
+                    </div>
+                    <div class="note-editor" id="notesWidgetText5" contenteditable="true" data-placeholder="Пятая заметка..."></div>
+                </div>
+
+                <div class="widget-card" id="widgetNotesCard6" data-draggable-widget style="display: none;">
+                    <div class="widget-header">
+                        <span class="widget-drag-handle" title="Перетащить">⋮⋮</span>
+                        <h6 class="widget-title">📝 Заметки 6</h6>
+                        <div class="widget-header-actions">
+                            <button class="widget-close-btn" onclick="hideWidget('widgetNotesCard6', 'settingsToggleWidgetNotes6')" title="Скрыть">✕</button>
+                        </div>
+                    </div>
+                    <div class="note-editor" id="notesWidgetText6" contenteditable="true" data-placeholder="Шестая заметка..."></div>
+                </div>
+
+                <div class="widget-card" id="widgetNotesCard7" data-draggable-widget style="display: none;">
+                    <div class="widget-header">
+                        <span class="widget-drag-handle" title="Перетащить">⋮⋮</span>
+                        <h6 class="widget-title">📝 Заметки 7</h6>
+                        <div class="widget-header-actions">
+                            <button class="widget-close-btn" onclick="hideWidget('widgetNotesCard7', 'settingsToggleWidgetNotes7')" title="Скрыть">✕</button>
+                        </div>
+                    </div>
+                    <div class="note-editor" id="notesWidgetText7" contenteditable="true" data-placeholder="Седьмая заметка..."></div>
+                </div>
+
+                <div class="widget-card" id="widgetNotesCard8" data-draggable-widget style="display: none;">
+                    <div class="widget-header">
+                        <span class="widget-drag-handle" title="Перетащить">⋮⋮</span>
+                        <h6 class="widget-title">📝 Заметки 8</h6>
+                        <div class="widget-header-actions">
+                            <button class="widget-close-btn" onclick="hideWidget('widgetNotesCard8', 'settingsToggleWidgetNotes8')" title="Скрыть">✕</button>
+                        </div>
+                    </div>
+                    <div class="note-editor" id="notesWidgetText8" contenteditable="true" data-placeholder="Восьмая заметка..."></div>
+                </div>
+
+                <div class="widget-card" id="widgetNotesCard9" data-draggable-widget style="display: none;">
+                    <div class="widget-header">
+                        <span class="widget-drag-handle" title="Перетащить">⋮⋮</span>
+                        <h6 class="widget-title">📝 Заметки 9</h6>
+                        <div class="widget-header-actions">
+                            <button class="widget-close-btn" onclick="hideWidget('widgetNotesCard9', 'settingsToggleWidgetNotes9')" title="Скрыть">✕</button>
+                        </div>
+                    </div>
+                    <div class="note-editor" id="notesWidgetText9" contenteditable="true" data-placeholder="Девятая заметка..."></div>
+                </div>
+
+                <div class="widget-card" id="widgetNotesCard10" data-draggable-widget style="display: none;">
+                    <div class="widget-header">
+                        <span class="widget-drag-handle" title="Перетащить">⋮⋮</span>
+                        <h6 class="widget-title">📝 Заметки 10</h6>
+                        <div class="widget-header-actions">
+                            <button class="widget-close-btn" onclick="hideWidget('widgetNotesCard10', 'settingsToggleWidgetNotes10')" title="Скрыть">✕</button>
+                        </div>
+                    </div>
+                    <div class="note-editor" id="notesWidgetText10" contenteditable="true" data-placeholder="Десятая заметка..."></div>
+                </div>
+
+                <div class="widget-card pro-widget" id="widgetLabsProCard" data-draggable-widget style="display: none;">
+                    <div class="widget-header">
+                        <span class="widget-drag-handle" title="Перетащить">⋮⋮</span>
+                        <h6 class="widget-title clickable" onclick="showLabs()">Статистика сдач</h6>
+                        <div class="widget-header-actions">
+                            <button class="widget-close-btn" onclick="hideWidget('widgetLabsProCard', 'settingsToggleWidgetLabsPro')" title="Скрыть">✕</button>
+                        </div>
+                    </div>
+                    <div class="widget-body-row">
+                        <div class="widget-canvas-wrap" id="labStatsBodyPro" onclick="showLabs()" title="Подробнее">
+                            <canvas id="labStatsChartPro"></canvas>
+                        </div>
+                        <div class="widget-details-wrap" id="labStatsDetailsPro"></div>
+                    </div>
+                </div>
+
+                <div class="widget-card pro-widget" id="widgetMoodleAvgGradeCard" data-draggable-widget style="display: none;">
+                    <div class="widget-header">
+                        <span class="widget-drag-handle" title="Перетащить">⋮⋮</span>
+                        <h6 class="widget-title">Средний балл</h6>
+                        <div class="widget-header-actions">
+                            <button class="widget-close-btn" onclick="hideWidget('widgetMoodleAvgGradeCard', 'settingsToggleWidgetMoodleAvg')" title="Скрыть">✕</button>
+                        </div>
+                    </div>
+                    <div class="widget-body-row">
+                        <div class="widget-canvas-wrap pro-avg-grade-wrap">
+                            <div class="display-4 fw-bold" id="proAvgGradeText" style="color: var(--accent);">—</div>
+                            <div class="text-muted small">из 100</div>
+                        </div>
+                        <div class="widget-details-wrap" id="proAvgGradeDetails"></div>
+                    </div>
+                </div>
+
+                <div class="widget-card pro-widget" id="widgetMoodleSubjectGradesCard" data-draggable-widget style="display: none;">
+                    <div class="widget-header">
+                        <span class="widget-drag-handle" title="Перетащить">⋮⋮</span>
+                        <h6 class="widget-title">Баллы по предмету</h6>
+                        <div class="widget-header-actions">
+                            <button class="widget-close-btn" onclick="hideWidget('widgetMoodleSubjectGradesCard', 'settingsToggleWidgetMoodleSubj')" title="Скрыть">✕</button>
+                        </div>
+                    </div>
+                    <div class="widget-body-row">
+                        <div class="widget-canvas-wrap pro-subject-panel">
+                            <div class="d-flex align-items-center gap-2 mb-2 pro-subject-toolbar">
+                                <select id="proSubjectSelect" class="form-select form-select-sm pro-subject-select" onchange="renderProSubjectChart()"></select>
+                                <span class="small text-muted text-nowrap flex-shrink-0">Средний балл: <strong id="proSubjectAvgValue" style="color: var(--accent);">—</strong></span>
+                            </div>
+                            <div class="pro-subject-chart-box">
+                                <canvas id="proSubjectChart"></canvas>
+                            </div>
+                        </div>
+                        <div class="widget-details-wrap" id="proSubjectGradeDetails"></div>
+                    </div>
+                </div>
+
+                <div class="widget-card pro-widget" id="widgetMoodleAttendanceCard" data-draggable-widget style="display: none;">
+                    <div class="widget-header">
+                        <span class="widget-drag-handle" title="Перетащить">⋮⋮</span>
+                        <h6 class="widget-title">Посещаемость</h6>
+                        <div class="widget-header-actions">
+                            <label class="auto-attendance-switch" title="Автоматически ставить «Присутствовал» в первые 15 минут пары. После закрытия приложения выключается.">
+                                <input class="form-check-input" type="checkbox" id="autoAttendanceToggle" onchange="toggleAutoAttendance(this.checked)">
+                                <span>Авто</span>
+                            </label>
+                            <button class="widget-close-btn" onclick="hideWidget('widgetMoodleAttendanceCard', 'settingsToggleWidgetAttendance')" title="Скрыть">✕</button>
+                        </div>
+                    </div>
+                    <div class="widget-details-wrap" id="proAttendanceDetails" style="display: block; max-height: 260px; overflow-y: auto;"></div>
+                </div>
+
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Модалка первого выбора группы -->
+<div class="modal fade" id="groupSetupModal" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content border-0 shadow">
+      <div class="modal-header py-2 bg-light">
+        <h6 class="modal-title fw-bold">🏫 Выберите свою группу</h6>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" id="groupSetupCloseBtn" style="display:none;"></button>
+      </div>
+      <div class="modal-body">
+        <p class="small text-muted">Это можно будет изменить в настройках.</p>
+        <div class="mb-3">
+          <label class="form-label small">Группа</label>
+          <input type="text" id="setupGroupInput" class="form-control form-control-sm" placeholder="Начните вводить..." autocomplete="off">
+        </div>
+        <div class="mb-3">
+          <label class="form-label small">Подгруппа</label>
+          <select id="setupSubgroupInput" class="form-select form-select-sm">
+            <option value="0">Все подгруппы</option>
+            <option value="1">1 подгруппа</option>
+            <option value="2">2 подгруппа</option>
+          </select>
+        </div>
+      </div>
+      <div class="modal-footer py-1 border-0">
+        <button type="button" class="btn btn-primary btn-sm fw-bold" onclick="confirmGroupSetup()">Сохранить</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Модалки -->
+<div class="modal fade" id="addFriendModal" tabindex="-1">
+  <div class="modal-dialog">
+    <div class="modal-content border-0 shadow">
+      <div class="modal-header py-2 bg-light">
+        <h6 class="modal-title fw-bold">Добавить друга</h6>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <div class="mb-3"><label class="form-label small">Имя (или ник)</label>
+            <input type="text" id="friendName" class="form-control form-control-sm"></div>
+        <div class="mb-3"><label class="form-label small">Группа</label>
+            <input type="text" id="friendGroup" class="form-control form-control-sm" placeholder="Начните вводить..." autocomplete="off"></div>
+        <div class="mb-3"><label class="form-label small">Подгруппа</label>
+            <select id="friendSubgroup" class="form-select form-select-sm">
+                <option value="0">Все подгруппы</option>
+                <option value="1">1 подгруппа</option>
+                <option value="2">2 подгруппа</option>
+            </select></div>
+        <div class="mb-3"><label class="form-label small">Папка (группировка)</label>
+            <select id="friendCategory" class="form-control form-control-sm" onchange="handleCategorySelect(this)"></select></div>
+      </div>
+      <div class="modal-footer py-1 border-0">
+        <button type="button" class="btn btn-primary btn-sm" onclick="saveFriend()">Сохранить</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal fade" id="addTeacherModal" tabindex="-1">
+  <div class="modal-dialog modal-dialog-scrollable">
+    <div class="modal-content border-0 shadow">
+      <div class="modal-header py-2 bg-light">
+        <h6 class="modal-title fw-bold">🎓 Добавить преподавателя</h6>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <div class="mb-2">
+          <input type="text" id="teacherAddInput" class="form-control form-control-sm"
+                 placeholder="Начните вводить ФИО преподавателя…" autocomplete="off"
+                 oninput="onTeacherSearchInput(this.value)"
+                 onfocus="onTeacherSearchFocus()">
+        </div>
+        <div class="small text-muted mb-2" id="teacherAddHint"></div>
+        <div id="teacherAddSuggestions" class="teacher-suggestions"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal fade" id="searchModal" tabindex="-1">
+  <div class="modal-dialog modal-lg modal-dialog-scrollable">
+    <div class="modal-content border-0 shadow">
+      <div class="modal-header py-2 bg-light">
+        <div class="input-group input-group-sm flex-grow-1">
+          <span class="input-group-text border-end-0">🔍</span>
+          <input type="text" id="searchInput" class="form-control border-start-0"
+                 placeholder="Поиск по заметкам и событиям..." autocomplete="off">
+        </div>
+        <button type="button" class="btn-close ms-2" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body" id="searchResults">
+        <div class="text-center text-muted small py-4">Начните вводить запрос (минимум 2 символа)</div>
+      </div>
+      <div class="modal-footer py-1 border-0 justify-content-between">
+        <small class="text-muted">Esc — закрыть</small>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal fade" id="statsModal" tabindex="-1">
+  <div class="modal-dialog modal-xl">
+    <div class="modal-content border-0 shadow">
+      <div class="modal-header py-2 bg-light">
+        <h6 class="modal-title fw-bold">Остаток пар по предметам</h6>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body" id="statsContent"></div>
+    </div>
+  </div>
+</div>
+
+<div class="modal fade" id="labsModal" tabindex="-1">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content border-0 shadow">
+      <div class="modal-header py-2 bg-light">
+        <h6 class="modal-title fw-bold">Управление лабораторными</h6>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body" id="labsContent"></div>
+    </div>
+  </div>
+</div>
+
+<div class="modal fade" id="labItemsModal" tabindex="-1">
+  <div class="modal-dialog modal-lg modal-dialog-scrollable">
+    <div class="modal-content border-0 shadow">
+      <div class="modal-header py-2 bg-light">
+        <h6 class="modal-title fw-bold" id="labItemsModalTitle">Предмет</h6>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body" id="labItemsContent">
+        <div class="text-center text-muted small py-4">Загрузка…</div>
+      </div>
+      <div class="modal-footer py-1 border-0 justify-content-between">
+        <small class="text-muted">Клик по названию — переименовать</small>
+        <button type="button" class="btn btn-primary btn-sm" data-bs-dismiss="modal">Готово</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal fade" id="customScheduleModal" tabindex="-1">
+  <div class="modal-dialog">
+    <div class="modal-content border-0 shadow">
+      <div class="modal-header py-2 bg-light">
+        <h6 class="modal-title fw-bold" id="customScheduleModalTitle">Добавить в расписание</h6>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="csId"><input type="hidden" id="csBaseDate"><input type="hidden" id="csTargetDate">
+        <div class="mb-3 d-flex gap-3 flex-wrap">
+            <div class="form-check">
+                <input class="form-check-input" type="radio" name="csType" id="csTypeEvent" value="1" checked onchange="toggleCsFields()">
+                <label class="form-check-label small fw-bold" for="csTypeEvent">Событие</label>
+            </div>
+            <div class="form-check">
+                <input class="form-check-input" type="radio" name="csType" id="csTypeClass" value="0" onchange="toggleCsFields()">
+                <label class="form-check-label small fw-bold" for="csTypeClass">Пара</label>
+            </div>
+            <div class="form-check" id="csTypeSuggestionWrap" style="display: none;">
+                <input class="form-check-input" type="radio" name="csType" id="csTypeSuggestion" value="suggestion" onchange="toggleCsFields()">
+                <label class="form-check-label small fw-bold" for="csTypeSuggestion">Предложение</label>
+            </div>
+        </div>
+        <div id="csSuggestionPanel" style="display: none;">
+            <p class="small text-muted mb-2">Преподаватели, которые ведут у вас предметы и проводят пару в это время:</p>
+            <div id="csSuggestionList" class="d-flex flex-column gap-2 mb-2"></div>
+        </div>
+        <div id="csStandardFieldsWrap">
+        <div class="mb-3">
+            <label class="form-label small">Время</label>
+            <div class="d-flex align-items-center gap-2">
+                <select id="csClassNum" class="form-select form-select-sm" onchange="updateTimeFromClassNum()" style="display: none; min-width: 130px;">
+                    <option value="1">1 пара</option><option value="2">2 пара</option><option value="3">3 пара</option>
+                    <option value="4">4 пара</option><option value="5">5 пара</option><option value="6">6 пара</option>
+                    <option value="7">7 пара</option><option value="8">8 пара</option>
+                </select>
+                <div id="csTimeWrapper" class="d-flex align-items-center gap-2 w-100">
+                    <input type="time" id="csTimeStart" class="form-control form-control-sm" required>
+                    <span>-</span>
+                    <input type="time" id="csTimeEnd" class="form-control form-control-sm" required>
+                </div>
+            </div>
+        </div>
+        <div class="mb-3"><label class="form-label small" id="csLessonLabel">Текст события</label>
+            <input type="text" id="csLesson" class="form-control form-control-sm" placeholder="Название..."></div>
+        <div id="csClassFields" style="display: none;">
+            <div class="mb-3"><label class="form-label small">Тип пары (Лекция, ПЗ, ЛЗ)</label>
+                <input type="text" id="csTypeName" class="form-control form-control-sm" placeholder="ПЗ"></div>
+            <div class="mb-3"><label class="form-label small">Преподаватель</label>
+                <input type="text" id="csTeacher" class="form-control form-control-sm" placeholder="ФИО"></div>
+            <div class="mb-3"><label class="form-label small">Аудитория</label>
+                <input type="text" id="csLocation" class="form-control form-control-sm" placeholder="Ауд..."></div>
+        </div>
+        <div class="mb-3">
+            <label class="form-label small">Повторение</label>
+            <select id="csRecurrence" class="form-select form-select-sm">
+                <option value="none">Только на этот день</option>
+                <option value="weekly">Каждую неделю</option>
+                <option value="biweekly">Каждую чередующуюся неделю (раз в 2 недели)</option>
+            </select>
+        </div>
+        </div>
+      </div>
+      <div class="modal-footer py-1 border-0 justify-content-between">
+        <button type="button" class="btn btn-danger btn-sm" id="csDeleteBtn" onclick="deleteCustomSchedule()" style="display:none;">Удалить</button>
+        <button type="button" class="btn btn-primary btn-sm" id="csSaveBtn" onclick="saveCustomSchedule()">Сохранить</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal fade" id="recurrenceActionModal" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered modal-sm">
+    <div class="modal-content border-0 shadow">
+      <div class="modal-header py-2 bg-light">
+        <h6 class="modal-title fw-bold" id="recurrenceActionTitle">Изменение события</h6>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body text-center">
+        <p class="small mb-3 text-muted">Как применить изменения?</p>
+        <div class="d-grid gap-2">
+            <button class="btn btn-outline-primary btn-sm fw-bold" id="btnRecurrenceSingle">Только для этой недели</button>
+            <button class="btn btn-primary btn-sm fw-bold" id="btnRecurrenceAll">Для всех недель</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal fade" id="taskKindModal" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered modal-sm">
+    <div class="modal-content border-0 shadow">
+      <div class="modal-header py-2 bg-light">
+        <h6 class="modal-title fw-bold">Что за заметка?</h6>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <p class="small mb-3 text-muted">Что нужно сделать с этим предметом?</p>
+        <div class="d-grid gap-2">
+            <button class="btn btn-primary btn-sm fw-bold" id="btnTaskKindDo">📝 Сделать</button>
+            <button class="btn btn-primary btn-sm fw-bold" id="btnTaskKindSubmit">✅ Сдать</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal fade" id="subjectSettingsModal" tabindex="-1">
+  <div class="modal-dialog">
+    <div class="modal-content border-0 shadow">
+      <div class="modal-header py-2 bg-light">
+        <h6 class="modal-title fw-bold">Настройка предмета</h6>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="origSubjectName">
+        <div class="mb-3"><label class="form-label small">Оригинальное название</label>
+            <div id="subjectOrigNameDisplay" class="text-muted small fw-bold mb-2"></div></div>
+        <div class="mb-3"><label class="form-label small">Свое название (оставьте пустым для оригинала)</label>
+            <input type="text" id="subjectCustomName" class="form-control form-control-sm" placeholder="Например: Матеша"></div>
+        <div class="mb-3"><label class="form-label small">Глобальное ФИО преподавателя</label>
+            <input type="text" id="subjectTeacher" class="form-control form-control-sm" placeholder="Иванов И.И."></div>
+        <div class="mb-3"><label class="form-label small">Глобальная аудитория</label>
+            <input type="text" id="subjectLocation" class="form-control form-control-sm" placeholder="Ауд. I-416"></div>
+        <div class="mb-3"><label class="form-label small">Ссылка (Moodle, Zoom, и др.)</label>
+            <input type="url" id="subjectLink" class="form-control form-control-sm" placeholder="https://..."></div>
+      </div>
+      <div class="modal-footer py-1 border-0">
+        <button type="button" class="btn btn-primary btn-sm" onclick="saveSubjectSettings()">Сохранить</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- НАСТРОЙКИ -->
+<div class="modal fade" id="settingsModal" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable" style="max-width: 680px;">
+    <div class="modal-content border-0 shadow settings-modal">
+
+      <div class="modal-header py-3 border-bottom-0">
+        <h5 class="modal-title fw-bold d-flex align-items-center gap-2 mb-0">
+          <span style="font-size: 1.2em;">⚙️</span>
+          <span>Настройки</span>
+        </h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+
+      <div class="modal-body p-0">
+
+        <ul class="nav nav-pills nav-fill settings-tabs px-3 mb-2" id="settingsTabs" role="tablist">
+          <li class="nav-item" role="presentation">
+            <button class="nav-link active" id="tab-general-tab" data-bs-toggle="pill" data-bs-target="#tab-general" type="button" role="tab"><span class="d-none d-sm-inline">📋</span> Основное</button>
+          </li>
+          <li class="nav-item" role="presentation">
+            <button class="nav-link" id="tab-widgets-tab" data-bs-toggle="pill" data-bs-target="#tab-widgets" type="button" role="tab"><span class="d-none d-sm-inline">🧩</span> Виджеты</button>
+          </li>
+          <li class="nav-item" role="presentation">
+            <button class="nav-link" id="tab-appearance-tab" data-bs-toggle="pill" data-bs-target="#tab-appearance" type="button" role="tab"><span class="d-none d-sm-inline">🎨</span> Оформление</button>
+          </li>
+          <li class="nav-item" role="presentation">
+            <button class="nav-link" id="tab-system-tab" data-bs-toggle="pill" data-bs-target="#tab-system" type="button" role="tab"><span class="d-none d-sm-inline">⚙️</span> Данные</button>
+          </li>
+          <li class="nav-item d-none" id="tab-dev-tab-item" role="presentation">
+            <button class="nav-link" id="tab-dev-tab" data-bs-toggle="pill" data-bs-target="#tab-dev" type="button" role="tab"><span class="d-none d-sm-inline">🛠️</span> Разработчик <span id="devErrorsCountBadge" class="badge bg-danger ms-1 d-none">0</span></button>
+          </li>
+        </ul>
+
+        <div class="tab-content settings-tab-content px-3 pb-3" id="settingsTabsContent">
+
+          <div class="tab-pane fade show active" id="tab-general" role="tabpanel">
+
+            <!-- Моя группа -->
+            <div class="settings-group pt-0" id="groupSettingsGroup">
+              <div class="settings-group-title">🏫 Моя группа</div>
+              <div class="settings-row-inline">
+                <span class="settings-row-label">Текущая группа</span>
+                <div class="d-flex gap-2 align-items-center">
+                  <span id="settingsGroupValue" class="text-muted small fw-bold"></span>
+                  <button type="button" class="btn btn-sm btn-outline-primary py-0 px-2" onclick="openGroupSetupFromSettings()">Изменить</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="settings-group" id="weatherCitySettingsRow">
+              <div class="settings-group-title">🌤️ Город погоды</div>
+              <div class="settings-row-inline">
+                <span class="settings-row-label">Прогноз для</span>
+                <button type="button" class="btn btn-sm btn-outline-secondary weather-city-settings-btn"
+                        onclick="openWeatherCityPickerFromSettings()" title="Выбрать город или вставить ссылку rp5.ru">
+                  <span id="settingsWeatherCityValue">Севастополь</span> ▾
+                </button>
+              </div>
+            </div>
+
+            <div class="settings-group">
+              <div class="settings-group-title">📋 Отображение пар</div>
+              <label class="settings-row" for="settingsToggleTeacher">
+                <span class="settings-row-label" id="settingsTeacherLabel">ФИО преподавателей</span>
+                <input class="form-check-input" type="checkbox" id="settingsToggleTeacher" onchange="saveSettingsFromUI()">
+              </label>
+              <label class="settings-row" for="settingsToggleLocation">
+                <span class="settings-row-label">Номера аудиторий</span>
+                <input class="form-check-input" type="checkbox" id="settingsToggleLocation" onchange="saveSettingsFromUI()">
+              </label>
+              <label class="settings-row" for="settingsToggleExpandPairs">
+                <span class="settings-row-label">Табличный режим пар</span>
+                <input class="form-check-input" type="checkbox" id="settingsToggleExpandPairs" onchange="saveSettingsFromUI()">
+              </label>
+              <label class="settings-row" for="settingsToggleHideSunday">
+                <span class="settings-row-label">Скрыть воскресенье</span>
+                <input class="form-check-input" type="checkbox" id="settingsToggleHideSunday" onchange="saveSettingsFromUI()">
+              </label>
+              <div class="settings-row-inline">
+                <span class="settings-row-label">Как писать общие пары</span>
+                <select class="form-select form-select-sm" id="settingsSharedPairFormat" onchange="saveSettingsFromUI()" style="max-width: 220px;">
+                  <option value="time">Общая пара в 15:40</option>
+                  <option value="pair_num">Общая 4 пара</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="settings-group">
+              <div class="settings-group-title">⏱ Статус-строка</div>
+              <label class="settings-row" for="settingsToggleStatus">
+                <span class="settings-row-label">Показывать статус под шапкой</span>
+                <input class="form-check-input" type="checkbox" id="settingsToggleStatus" onchange="saveSettingsFromUI()">
+              </label>
+              <div class="settings-row-inline">
+                <span class="settings-row-label">Формат</span>
+                <select class="form-select form-select-sm" id="settingsStatusFormat" onchange="saveSettingsFromUI()" style="max-width: 180px;">
+                  <option value="interval">интервал</option>
+                  <option value="both">интервал + время</option>
+                  <option value="time">время</option>
+                </select>
+              </div>
+              <div class="settings-row-inline">
+                <span class="settings-row-label">Точность</span>
+                <select class="form-select form-select-sm" id="settingsStatusPrecision" onchange="saveSettingsFromUI()" style="max-width: 180px;">
+                  <option value="min">до минуты</option>
+                  <option value="sec">до секунды</option>
+                  <option value="cs">до сотых</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="settings-group">
+              <div class="settings-group-title">🔔 Уведомления</div>
+              <label class="settings-row" for="settingsNotifEnabled">
+                <span class="settings-row-label" id="settingsNotifEnabledLabel">Включить уведомления</span>
+                <input class="form-check-input" type="checkbox" id="settingsNotifEnabled" onchange="handleNotificationsToggle(this)">
+              </label>
+              <div id="settingsNotifModesGroup" class="settings-notif-modes mt-1">
+                <div class="settings-notif-mode-row">
+                  <label class="form-check d-flex align-items-center gap-2 m-0 cursor-pointer" for="settingsNotifBefore">
+                    <input class="form-check-input mt-0" type="checkbox" id="settingsNotifBefore" onchange="saveSettingsFromUI()">
+                    <span class="settings-row-label">До пары за</span>
+                  </label>
+                  <div class="d-flex align-items-center gap-2">
+                    <input type="number" id="settingsNotifAdvance" class="form-control form-control-sm" style="width: 68px;" min="1" max="60" onchange="saveSettingsFromUI()">
+                    <select id="settingsNotifUnit" class="form-select form-select-sm" style="width: auto;" onchange="saveSettingsFromUI()">
+                      <option value="min">минут</option>
+                      <option value="hour">часов</option>
+                      <option value="day">дней</option>
+                      <option value="week">недель</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="settings-notif-mode-row">
+                  <label class="form-check d-flex align-items-center gap-2 m-0 cursor-pointer w-100 justify-content-between" for="settingsNotifAtStart">
+                    <span class="d-flex align-items-center gap-2">
+                      <input class="form-check-input mt-0" type="checkbox" id="settingsNotifAtStart" onchange="saveSettingsFromUI()">
+                      <span class="settings-row-label">Во время пары</span>
+                    </span>
+                    <span class="small text-muted">в начале пары</span>
+                  </label>
+                </div>
+                <div class="settings-notif-mode-row">
+                  <label class="form-check d-flex align-items-center gap-2 m-0 cursor-pointer" for="settingsNotifBeforeEnd">
+                    <input class="form-check-input mt-0" type="checkbox" id="settingsNotifBeforeEnd" onchange="saveSettingsFromUI()">
+                    <span class="settings-row-label">До конца пары за</span>
+                  </label>
+                  <div class="d-flex align-items-center gap-2">
+                    <input type="number" id="settingsNotifEndAdvance" class="form-control form-control-sm" style="width: 68px;" min="1" max="60" onchange="saveSettingsFromUI()">
+                    <select id="settingsNotifEndUnit" class="form-select form-select-sm" style="width: auto;" onchange="saveSettingsFromUI()">
+                      <option value="min">минут</option>
+                      <option value="hour">часов</option>
+                    </select>
+                  </div>
+                </div>
+              </div>
+              <div id="settingsNotifHint" class="settings-hint-box settings-hint-warning" style="display: none;"></div>
+            </div>
+
+            <div class="settings-group" id="autostartSettingsRow" style="display: none;">
+              <div class="settings-group-title">🖥 Приложение</div>
+              <label class="settings-row" for="settingsToggleAutostart">
+                <span class="settings-row-label">Запускать при входе в Windows</span>
+                <input class="form-check-input" type="checkbox" id="settingsToggleAutostart" onchange="toggleAutostart(this)">
+              </label>
+              <div id="autostartHint" class="settings-hint-box" style="display: none;"></div>
+            </div>
+
+            <div class="settings-group mb-0">
+              <div class="settings-group-title">🦔 Спящий режим</div>
+              <label class="settings-row" for="settingsToggleSleepMode">
+                <span class="settings-row-label">Спящий режим</span>
+                <input class="form-check-input" type="checkbox" id="settingsToggleSleepMode" onchange="saveSettingsFromUI()">
+              </label>
+            </div>
+          </div>
+
+          <div class="tab-pane fade" id="tab-widgets" role="tabpanel">
+            <div class="settings-group pt-0">
+              <div class="settings-group-title">Показ разделов</div>
+              <label class="settings-row" for="settingsToggleSeparateFriendsTeachers">
+                <span class="settings-row-label" data-widget-hint="Отображает блоки «Друзья» и «Преподаватели» в отдельных независимых секциях на главном экране.">Раздельные преподаватели и друзья</span>
+                <input class="form-check-input" type="checkbox" id="settingsToggleSeparateFriendsTeachers" onchange="saveSettingsFromUI()">
+              </label>
+              <label class="settings-row" for="settingsToggleFriendsSection">
+                <span class="settings-row-label" data-widget-hint="Показывает расписание добавленных друзей и общие окна для совместных встреч.">Друзья</span>
+                <input class="form-check-input" type="checkbox" id="settingsToggleFriendsSection" onchange="saveSettingsFromUI()">
+              </label>
+              <label class="settings-row" for="settingsToggleTeachersSection">
+                <span class="settings-row-label" data-widget-hint="Показывает расписание отслеживаемых преподавателей, чтобы удобно находить, когда и где их застать.">Преподаватели</span>
+                <input class="form-check-input" type="checkbox" id="settingsToggleTeachersSection" onchange="saveSettingsFromUI()">
+              </label>
+            </div>
+
+            <div class="settings-group mb-0">
+              <div class="settings-group-title">Активные виджеты</div>
+              <div class="row g-2">
+                <div class="col-6">
+                  <label class="settings-row px-2 m-0" for="settingsToggleWidgetMiniCal">
+                    <span class="settings-row-label" data-widget-hint="Компактный календарь на месяц с отметками дней, где есть заметки и дедлайны.">Мини-календарь</span>
+                    <input class="form-check-input" type="checkbox" id="settingsToggleWidgetMiniCal" onchange="saveSettingsFromUI()">
+                  </label>
+                </div>
+                <div class="col-6">
+                  <label class="settings-row px-2 m-0" for="settingsToggleWidgetGlobal">
+                    <span class="settings-row-label" data-widget-hint="Диаграмма прошедших и оставшихся пар в семестре по каждому предмету.">Остаток пар</span>
+                    <input class="form-check-input" type="checkbox" id="settingsToggleWidgetGlobal" onchange="saveSettingsFromUI()">
+                  </label>
+                </div>
+                <div class="col-6" id="label-settingsToggleWidgetLabs">
+                  <label class="settings-row px-2 m-0" for="settingsToggleWidgetLabs">
+                    <span class="settings-row-label" data-widget-hint="Диаграмма сданных и оставшихся лабораторных и практических работ по предметам.">Статистика сдач</span>
+                    <input class="form-check-input" type="checkbox" id="settingsToggleWidgetLabs" onchange="saveSettingsFromUI()">
+                  </label>
+                </div>
+                <div class="col-6">
+                  <label class="settings-row px-2 m-0" for="settingsToggleWidgetSuggestions">
+                    <span class="settings-row-label" data-widget-hint="Подсказывает ближайшие подходящие пары и преподавателей, чтобы заранее спланировать сдачу долгов.">Предложения</span>
+                    <input class="form-check-input" type="checkbox" id="settingsToggleWidgetSuggestions" onchange="saveSettingsFromUI()">
+                  </label>
+                </div>
+                <div class="col-6">
+                  <label class="settings-row px-2 m-0" for="settingsToggleWidgetPacing">
+                    <span class="settings-row-label" data-widget-hint="Показывает темп сдачи работ относительно доли уже прошедших лабораторных и практических занятий.">Темп лаб</span>
+                    <input class="form-check-input" type="checkbox" id="settingsToggleWidgetPacing" onchange="saveSettingsFromUI()">
+                  </label>
+                </div>
+                <div class="col-6">
+                  <label class="settings-row px-2 m-0" for="settingsToggleWidgetWeather">
+                    <span class="settings-row-label" data-widget-hint="Актуальная погода и подробный прогноз на выбранный город с автообновлением.">Погода</span>
+                    <input class="form-check-input" type="checkbox" id="settingsToggleWidgetWeather" onchange="saveSettingsFromUI()">
+                  </label>
+                </div>
+                <div class="col-6 room-setting-row">
+                  <label class="settings-row px-2 m-0" for="settingsToggleWidgetRoom">
+                    <span class="settings-row-label" data-widget-hint="Просмотр расписания конкретной аудитории: какие пары проходят и какие слоты свободны.">Аудитория</span>
+                    <input class="form-check-input" type="checkbox" id="settingsToggleWidgetRoom" onchange="saveSettingsFromUI()">
+                  </label>
+                </div>
+                <div class="col-6 teacher-setting-row">
+                  <label class="settings-row px-2 m-0" for="settingsToggleWidgetTeachingLoad">
+                    <span class="settings-row-label" data-widget-hint="Подсчитывает количество учебных пар преподавателя за неделю и распределение по предметам.">Нагрузка за неделю</span>
+                    <input class="form-check-input" type="checkbox" id="settingsToggleWidgetTeachingLoad" onchange="saveSettingsFromUI()">
+                  </label>
+                </div>
+                <div class="col-6 teacher-setting-row">
+                  <label class="settings-row px-2 m-0" for="settingsToggleWidgetRoomOccupancy">
+                    <span class="settings-row-label" data-widget-hint="Отслеживает избранные аудитории в реальном времени: свободна ли аудитория или кем занята сейчас.">Занятость аудиторий</span>
+                    <input class="form-check-input" type="checkbox" id="settingsToggleWidgetRoomOccupancy" onchange="saveSettingsFromUI()">
+                  </label>
+                </div>
+                <div class="col-6" id="notesSettingsCol">
+                  <div class="settings-row px-2 m-0 notes-settings-trigger" id="notesSettingsTrigger" tabindex="0">
+                    <span class="settings-row-label" data-widget-hint="Личные заметки (до 10 панелей). Наведите, чтобы посмотреть названия, добавить или удалить заметку.">Заметки</span>
+                    <span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle" id="notesActiveCountBadge">1 / 10</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="settings-group mb-0" id="proWidgetSettingsGroup">
+              <div class="settings-group-title text-primary">Pro-виджеты (Moodle)</div>
+
+              <div id="proWidgetsLockedMsg" class="alert alert-secondary py-2 small mb-2 align-items-center justify-content-between" style="display: none;">
+                <span>🔒 Войдите в Про-режим, чтобы получить доступ к расширенным виджетам.</span>
+                <button type="button" class="btn btn-sm btn-primary ms-2 text-nowrap" onclick="openMoodleModal()">Войти</button>
+              </div>
+
+              <div class="row g-2" id="proWidgetsGrid">
+                <div class="col-6 pro-widget-toggle" style="display: none;">
+                  <label class="settings-row px-2 m-0" for="settingsToggleWidgetLabsPro">
+                    <span class="settings-row-label text-primary fw-bold" data-widget-hint="Диаграмма сданных, прикреплённых и оставшихся заданий напрямую из курсов Moodle.">Статистика сдач</span>
+                    <input class="form-check-input" type="checkbox" id="settingsToggleWidgetLabsPro" onchange="saveSettingsFromUI()">
+                  </label>
+                </div>
+                <div class="col-6 pro-widget-toggle" style="display: none;">
+                  <label class="settings-row px-2 m-0" for="settingsToggleWidgetMoodleAvg">
+                    <span class="settings-row-label text-primary fw-bold" data-widget-hint="Сводный средний балл успеваемости по всем предметам из журнала оценок Moodle.">Средний балл</span>
+                    <input class="form-check-input" type="checkbox" id="settingsToggleWidgetMoodleAvg" onchange="saveSettingsFromUI()">
+                  </label>
+                </div>
+                <div class="col-6 pro-widget-toggle" style="display: none;">
+                  <label class="settings-row px-2 m-0" for="settingsToggleWidgetMoodleSubj">
+                    <span class="settings-row-label text-primary fw-bold" data-widget-hint="Диаграмма набранных и максимальных баллов по работам выбранного предмета в Moodle.">Баллы по предмету</span>
+                    <input class="form-check-input" type="checkbox" id="settingsToggleWidgetMoodleSubj" onchange="saveSettingsFromUI()">
+                  </label>
+                </div>
+                <div class="col-6 pro-widget-toggle" style="display: none;">
+                  <label class="settings-row px-2 m-0" for="settingsToggleWidgetAttendance">
+                    <span class="settings-row-label text-primary fw-bold" data-widget-hint="Статистика посещаемости занятий в Moodle и быстрая отметка присутствия на текущей паре.">Посещаемость</span>
+                    <input class="form-check-input" type="checkbox" id="settingsToggleWidgetAttendance" onchange="saveSettingsFromUI()">
+                  </label>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="tab-pane fade" id="tab-appearance" role="tabpanel">
+
+            <div class="mb-3 p-3 bg-surface-alt rounded border d-flex justify-content-between align-items-center">
+              <span class="small fw-bold text-secondary">Текущая тема:</span>
+              <span class="badge bg-primary fs-6" id="currentThemeNameDisplay" style="font-size: 0.85em !important; padding: 6px 12px; border-radius: 8px;">Светлая</span>
+            </div>
+
+            <div class="theme-category">
+              <div class="theme-category-title">Базовые</div>
+              <div class="theme-grid">
+                <button type="button" class="theme-btn" data-theme-id="light" onclick="setThemeFromSettings('light')">☀️ Светлая</button>
+                <button type="button" class="theme-btn" data-theme-id="dark" onclick="setThemeFromSettings('dark')">🌙 Тёмная</button>
+                <button type="button" class="theme-btn" data-theme-id="forest" onclick="setThemeFromSettings('forest')">🌿 Лесная</button>
+                <button type="button" class="theme-btn" data-theme-id="sunset" onclick="setThemeFromSettings('sunset')">🌅 Закат</button>
+                <button type="button" class="theme-btn" data-theme-id="ocean" onclick="setThemeFromSettings('ocean')">🌊 Океан</button>
+              </div>
+            </div>
+
+            <div class="theme-category">
+              <div class="theme-category-title">Особые</div>
+              <div class="theme-grid">
+                <button type="button" class="theme-btn" data-theme-id="hedgehog" onclick="setThemeFromSettings('hedgehog')">🦔 Ежики</button>
+                <button type="button" class="theme-btn" data-theme-id="southpark" onclick="setThemeFromSettings('southpark')">🎿 Южный парк</button>
+                <button type="button" class="theme-btn" data-theme-id="anime" onclick="setThemeFromSettings('anime')">🌸 Аниме</button>
+              </div>
+            </div>
+
+            <div class="theme-category">
+              <div class="theme-category-title">OLED (чёрный фон)</div>
+              <div class="theme-grid">
+                <button type="button" class="theme-btn" data-theme-id="oled" onclick="setThemeFromSettings('oled')">🌑 OLED Deep</button>
+                <button type="button" class="theme-btn" data-theme-id="oled-warm" onclick="setThemeFromSettings('oled-warm')">🔥 OLED Warm</button>
+              </div>
+            </div>
+
+            <div class="theme-category mb-2">
+              <div class="theme-category-title">Своя тема</div>
+              <div class="theme-grid mb-2" id="customThemesGrid">
+                <button type="button" class="theme-btn" data-theme-id="custom" onclick="setThemeFromSettings('custom')">🎨 Активировать свою</button>
+              </div>
+            </div>
+
+            <div id="customThemePanel" class="mt-3" style="display: none;">
+              <div class="custom-theme-warning">
+                ⚠️ <strong>Будьте осторожны</strong> при создании своей темы: некоторая часть функционала может стать невидимой.
+              </div>
+
+              <div class="settings-subsection">Взять за основу готовую</div>
+              <div class="input-group input-group-sm mb-2">
+                <select id="customThemeBaseSelect" class="form-select form-select-sm">
+                  <option value="">— выбрать тему —</option>
+                  <optgroup label="Базовые">
+                    <option value="light">☀️ Светлая</option>
+                    <option value="dark">🌙 Тёмная</option>
+                    <option value="forest">🌿 Лесная</option>
+                    <option value="sunset">🌅 Закат</option>
+                    <option value="ocean">🌊 Океан</option>
+                  </optgroup>
+                  <optgroup label="Особые">
+                    <option value="hedgehog">🦔 Ежики</option>
+                    <option value="southpark">🎿 Южный парк</option>
+                    <option value="anime">🌸 Аниме</option>
+                  </optgroup>
+                  <optgroup label="OLED (чёрный фон)">
+                    <option value="oled">🌑 OLED Deep</option>
+                    <option value="oled-warm">🔥 OLED Warm</option>
+                  </optgroup>
+                </select>
+                <button class="btn btn-outline-primary" type="button" onclick="applyBaseThemeFromSelect()">Применить</button>
+              </div>
+
+              <div class="settings-subsection">Сохранить текущую как пресет</div>
+              <div class="input-group input-group-sm mb-2">
+                <input type="text" id="customThemePresetName" class="form-control"
+                       placeholder="Название темы" maxlength="40"
+                       onkeydown="if(event.key==='Enter'){event.preventDefault();saveCurrentAsPreset();}">
+                <button class="btn btn-outline-primary" type="button" onclick="saveCurrentAsPreset()">💾 Сохранить</button>
+              </div>
+              <div id="customThemePresets" class="custom-presets-list mb-2"></div>
+
+              <div class="collapsible-section">
+                <button type="button" class="collapsible-header" onclick="toggleCustomSection('colors')">
+                  <span>🎨 Цвета</span>
+                  <span class="collapsible-arrow" id="arrow-colors">▸</span>
+                </button>
+                <div id="custom-section-colors" class="collapsible-body" style="display: none;">
+                  <div id="customThemePickers" class="custom-pickers-grid"></div>
+                  <button type="button" id="customThemeAdvancedToggle"
+                          class="btn btn-sm btn-outline-secondary w-100 mt-2"
+                          onclick="toggleCustomThemeAdvanced()">▼ Показать все цвета</button>
+                </div>
+              </div>
+
+              <div class="collapsible-section">
+                <button type="button" class="collapsible-header" onclick="toggleCustomSection('bg')">
+                  <span>🖼 Фон</span>
+                  <span class="collapsible-arrow" id="arrow-bg">▸</span>
+                </button>
+                <div id="custom-section-bg" class="collapsible-body" style="display: none;">
+                  <div class="mb-2">
+                    <label class="small text-muted mb-1 d-block">Фото с компьютера (сжимается до 800px)</label>
+                    <div class="input-group input-group-sm">
+                      <input type="file" id="customThemePhotoFile" class="form-control form-control-sm"
+                             accept="image/*" onchange="onCustomPhotoUpload(this)">
+                      <button class="btn btn-outline-secondary" type="button" onclick="clearCustomPhoto()" title="Удалить фото">✕</button>
+                    </div>
+                    <div id="customThemePhotoMeta" class="small text-muted mt-1"></div>
+                  </div>
+
+                  <button type="button" class="btn btn-sm btn-outline-primary w-100 mb-2"
+                          onclick="applyThemeFromPhoto()">
+                    🎨 Взять цвета с фото
+                  </button>
+
+                  <div class="mb-0">
+                    <label class="small text-muted mb-1 d-block">
+                      Видимость фото: <span id="customThemePhotoOpacityVal">15</span>%
+                    </label>
+                    <input type="range" id="customThemePhotoOpacity" min="0" max="100" value="15"
+                           class="form-range" oninput="onCustomOpacityChange(this, 'photo')">
+                  </div>
+                </div>
+              </div>
+
+              <div class="collapsible-section">
+                <button type="button" class="collapsible-header" onclick="toggleCustomSection('stickers')">
+                  <span>✨ Стикеры</span>
+                  <span class="collapsible-arrow" id="arrow-stickers">▸</span>
+                </button>
+                <div id="custom-section-stickers" class="collapsible-body" style="display: none;">
+                  <div class="mb-2">
+                    <label class="small text-muted mb-1 d-block">Эмодзи через пробел, до 4 штук</label>
+                    <input type="text" id="customThemeStickers" class="form-control form-control-sm"
+                           placeholder="🦔 🌸 ⭐" oninput="onCustomStickersChange(this)">
+                  </div>
+                  <div class="mb-0">
+                    <label class="small text-muted mb-1 d-block">
+                      Прозрачность: <span id="customThemeStickersOpacityVal">15</span>%
+                    </label>
+                    <input type="range" id="customThemeStickersOpacity" min="0" max="100" value="15"
+                           class="form-range" oninput="onCustomOpacityChange(this, 'stickers')">
+                  </div>
+                </div>
+              </div>
+
+              <div class="d-flex gap-2 mt-3">
+                <button class="btn btn-sm btn-outline-secondary flex-grow-1" type="button" onclick="resetCustomTheme()">
+                  ↺ Сбросить к светлым
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div class="tab-pane fade" id="tab-system" role="tabpanel">
+
+            <div class="settings-group pt-0">
+              <div class="settings-group-title">👤 Режим работы</div>
+              <div class="settings-row">
+                <span class="settings-row-label">Сейчас: <b id="currentRoleLabel">Студент</b></span>
+                <button type="button" class="btn btn-sm btn-outline-secondary fw-bold" onclick="changeUserRole()">Сменить</button>
+              </div>
+            </div>
+
+            <div class="settings-group pt-0">
+              <div class="settings-group-title">📤 Экспорт</div>
+              <button class="btn btn-outline-primary w-100 fw-bold mb-2" onclick="downloadICS()">
+                📅 Скачать расписание (.ics)
+              </button>
+              <button class="btn btn-outline-primary w-100 fw-bold" onclick="downloadTasksICS()">
+                📝 Скачать заметки (.ics)
+              </button>
+            </div>
+
+            <div class="settings-group">
+              <div class="settings-group-title">💾 Резервная копия</div>
+              <div class="d-flex gap-2">
+                <button class="btn btn-outline-primary flex-fill fw-bold" onclick="downloadBackup()">
+                  ⬇️ Скачать копию
+                </button>
+                <button class="btn btn-outline-secondary flex-fill fw-bold" onclick="pickBackupFile()">
+                  ⬆️ Восстановить
+                </button>
+              </div>
+              <input type="file" id="backupFileInput" accept="application/json,.json"
+                     class="d-none" onchange="onBackupFilePicked(this)">
+              <div class="settings-hint-box mt-2">
+                Копия включает заметки, друзей, лабы, настройки предметов, кастомное расписание
+                и преподавателей. При восстановлении эти данные заменяются целиком.
+              </div>
+            </div>
+
+            <div class="settings-group" id="proSettingsGroup">
+              <div class="settings-group-title">🌐 Еж Про (Moodle)</div>
+              <button class="btn btn-outline-primary w-100 fw-bold mb-2" onclick="openMoodleModal()">
+                 Войти в Moodle / Настройки
+              </button>
+              <div class="form-check form-switch">
+                <input class="form-check-input" type="checkbox" role="switch"
+                       id="settingsToggleMoodleSyncOnStart"
+                       onchange="onMoodleSyncOnStartChanged(this)">
+                <label class="form-check-label small fw-bold" for="settingsToggleMoodleSyncOnStart">
+                  Синхронизировать про режим при каждом входе
+                </label>
+              </div>
+              <div id="moodleSyncOnStartWarning" class="settings-hint-box mt-2" style="display:none;">
+                ⚠️ Частая автоматическая синхронизация может привести к временной блокировке
+                аккаунта со стороны Moodle. Если она выключена, Pro-режим показывает
+                последние сохранённые данные, а обновить их можно кнопкой «Обновить».
+              </div>
+            </div>
+
+            <div class="settings-group" id="appLockSettingsGroup">
+              <div class="d-flex align-items-center justify-content-between mb-2">
+                <div class="settings-group-title mb-0">🔐 Безопасность</div>
+                <span id="appLockSettingsStatus" class="badge bg-secondary-subtle text-secondary border border-secondary-subtle">Не задан</span>
+              </div>
+              <div id="appLockNeverAskNote" class="settings-hint-box mb-2 d-none">
+                Предложение задать пароль при входе отключено — вы всегда можете включить защиту здесь.
+              </div>
+              <div id="appLockSetupPanel">
+                <div class="mb-2">
+                  <input type="password" class="form-control form-control-sm mb-2"
+                         id="appLockSettingsNewPassword"
+                         placeholder="Новый пароль (минимум 4 символа)"
+                         autocomplete="new-password">
+                  <input type="password" class="form-control form-control-sm"
+                         id="appLockSettingsConfirmPassword"
+                         placeholder="Повторите пароль"
+                         autocomplete="new-password">
+                </div>
+                <button type="button" class="btn btn-outline-primary w-100 fw-bold"
+                        onclick="submitAppLockSetupFromSettings()">
+                  🔒 Задать пароль при входе
+                </button>
+              </div>
+              <div id="appLockManagePanel" class="d-none">
+                <input type="password" class="form-control form-control-sm mb-2"
+                       id="appLockCurrentPassword"
+                       placeholder="Текущий пароль"
+                       autocomplete="current-password">
+                <input type="password" class="form-control form-control-sm mb-2"
+                       id="appLockChangePassword"
+                       placeholder="Новый пароль (для смены, мин. 4 символа)"
+                       autocomplete="new-password">
+                <input type="password" class="form-control form-control-sm mb-2"
+                       id="appLockChangePasswordConfirm"
+                       placeholder="Повторите новый пароль"
+                       autocomplete="new-password">
+                <div class="d-flex gap-2 mb-2">
+                  <button type="button" class="btn btn-outline-primary flex-fill fw-bold btn-sm"
+                          onclick="submitAppLockChange()">
+                    Сменить пароль
+                  </button>
+                  <button type="button" class="btn btn-outline-danger flex-fill fw-bold btn-sm"
+                          onclick="submitAppLockDisable()">
+                    Отключить
+                  </button>
+                </div>
+                <button type="button" class="btn btn-outline-secondary w-100 fw-bold btn-sm"
+                        onclick="lockAppNow()">
+                  🔐 Заблокировать сейчас
+                </button>
+              </div>
+              <div id="appLockSettingsFeedback" class="small mt-2 d-none"></div>
+            </div>
+
+            <div class="settings-group" id="updaterSettingsGroup">
+              <div class="d-flex align-items-center justify-content-between mb-2">
+                <div class="settings-group-title mb-0">☁️ Обновления</div>
+                <span id="updaterStatusBadge" class="badge bg-secondary-subtle text-secondary border border-secondary-subtle">Проверка...</span>
+              </div>
+              <div class="small text-muted mb-2">
+                Текущая версия: <b id="updaterCurrentVersion">v{{ app_version }}</b>
+              </div>
+              <div class="form-check form-switch mb-2">
+                <input class="form-check-input" type="checkbox" role="switch" id="updaterAutoCheck" checked onchange="saveUpdaterAutoCheck()">
+                <label class="form-check-label small fw-bold" for="updaterAutoCheck">Автопроверка обновлений при запуске</label>
+              </div>
+              <div id="updaterStatusInfo" class="settings-hint-box mb-2 d-none"></div>
+              <div id="updaterProgressWrap" class="progress mb-2 d-none" style="height: 8px;">
+                <div id="updaterProgressBar" class="progress-bar progress-bar-striped progress-bar-animated" role="progressbar" style="width: 0%;"></div>
+              </div>
+              <div class="d-flex gap-2">
+                <button type="button" class="btn btn-outline-primary btn-sm flex-fill fw-bold" id="updaterCheckBtn" onclick="checkUpdatesNow()">Проверить обновления</button>
+                <a id="updaterReleaseLink" class="btn btn-outline-secondary btn-sm fw-bold d-none" href="#" target="_blank" rel="noopener noreferrer">Релиз</a>
+              </div>
+              <button type="button" class="btn btn-success btn-sm w-100 fw-bold mt-2 d-none" id="updaterActionBtn" onclick="startOrInstallUpdate()">Скачать и обновить</button>
+            </div>
+
+            <div class="settings-group mb-0">
+              <div class="settings-group-title">🔄 Синхронизация</div>
+              <button class="btn btn-outline-primary w-100 fw-bold" onclick="manualRefresh()" id="refreshBtn">
+                 <span id="refreshIcon">🔄</span> Обновить пары с сервера СевГУ
+              </button>
+            </div>
+
+          </div>
+
+          <div class="tab-pane fade" id="tab-dev" role="tabpanel">
+            <div class="settings-group pt-0 mb-0">
+              <div class="d-flex align-items-center justify-content-between gap-2 mb-2">
+                <div class="settings-group-title mb-0">🛠️ Режим разработчика</div>
+                <button type="button" class="btn btn-sm btn-outline-danger py-0 px-2 fw-bold" onclick="disableDevMode()">Выключить</button>
+              </div>
+              <div id="devLogsMeta" class="small text-muted mb-2">Клиент: 0 записей</div>
+              <div class="btn-group btn-group-sm w-100 mb-2" id="devLogFilterGroup" role="group" aria-label="Фильтр логов">
+                <button type="button" class="btn btn-outline-secondary active" data-dev-filter="all" onclick="setDevLogFilter('all')">Все</button>
+                <button type="button" class="btn btn-outline-danger" data-dev-filter="error" onclick="setDevLogFilter('error')">Ошибки</button>
+                <button type="button" class="btn btn-outline-warning" data-dev-filter="warn" onclick="setDevLogFilter('warn')">Пред.</button>
+                <button type="button" class="btn btn-outline-primary" data-dev-filter="info" onclick="setDevLogFilter('info')">Логи</button>
+                <button type="button" class="btn btn-outline-info" data-dev-filter="server" onclick="setDevLogFilter('server')">Сервер</button>
+              </div>
+              <input type="text" class="form-control form-control-sm mb-2" id="devLogSearchInput"
+                     placeholder="Поиск по логам и ошибкам..." autocomplete="off"
+                     oninput="setDevLogSearch(this.value)">
+              <div class="d-flex gap-2 mb-2">
+                <button type="button" class="btn btn-sm btn-outline-primary flex-fill fw-bold" onclick="fetchServerDevLogs()">🔄 Обновить</button>
+                <button type="button" class="btn btn-sm btn-outline-secondary flex-fill fw-bold" onclick="copyDevLogs()">📋 Копировать</button>
+                <button type="button" class="btn btn-sm btn-outline-danger fw-bold" onclick="clearDevLogs()" title="Очистить клиентские логи">🗑 Очистить</button>
+              </div>
+              <div id="devLogsList" class="dev-logs-list"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Модалка Еж Про (Moodle) -->
+<div class="modal fade" id="moodleModal" tabindex="-1">
+  <div class="modal-dialog modal-fullscreen">
+    <div class="modal-content border-0">
+      <div class="modal-header py-2 bg-body-tertiary">
+        <h6 class="modal-title fw-bold">🌐 Еж Про: Успеваемость в Moodle</h6>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <div class="moodle-login-wrap" id="moodleLoginWrap">
+          <form id="moodleLoginForm" onsubmit="event.preventDefault(); if (typeof doMoodleLogin === 'function') doMoodleLogin();">
+            <div class="text-center mb-4">
+              <h5 class="fw-bold">Вход в личный кабинет СевГУ</h5>
+              <p class="text-muted small">Введите данные от do.sevsu.ru. Они используются только для получения сессии и никуда не отправляются.</p>
+            </div>
+            <div class="mb-3">
+              <label class="form-label small">Логин</label>
+              <input type="text" id="moodleUser" class="form-control" placeholder="Логин">
+            </div>
+            <div class="mb-3">
+              <label class="form-label small">Пароль</label>
+              <input type="password" id="moodlePass" class="form-control" placeholder="••••••••">
+            </div>
+            <div id="moodleLoginError" class="alert alert-danger py-2 small" style="display:none;"></div>
+            <button type="submit" id="moodleLoginBtn" class="btn btn-primary w-100 fw-bold">Войти</button>
+          </form>
+        </div>
+
+        <div id="moodleStatsArea" style="display:none;">
+          <div class="moodle-pro-topbar">
+            <div>
+                <div class="fw-bold">Статистика по заданиям</div>
+                <div class="small text-muted" id="moodleDataAge" style="font-size: 0.8em;">нет данных</div>
+            </div>
+            <div class="d-flex gap-2 flex-wrap">
+                <button class="btn btn-sm btn-outline-info fw-bold" onclick="openMoodleSetupModal()">⚙️ Настроить семестры</button>
+                <button class="btn btn-sm btn-outline-secondary" id="moodleUpdateBtn" onclick="loadMoodleStats(true)">🔄 Обновить</button>
+                <button class="btn btn-sm btn-outline-danger" onclick="doMoodleLogout()">Выйти</button>
+            </div>
+          </div>
+          <div class="moodle-pro-layout">
+            <div class="moodle-pro-main">
+              <div id="moodleStatsContent"></div>
+            </div>
+            <aside class="moodle-pro-sidebar" id="moodleProSidebar">
+              <div class="moodle-sidebar-title">📊 Pro-виджеты</div>
+              <div id="moodleSidebarEmpty" class="small text-muted">Данных пока нет — нажмите «🔄 Обновить».</div>
+            </aside>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Модалка Настройки Семестров (Еж Про) -->
+<div class="modal fade" id="moodleSetupModal" tabindex="-1">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content border-0 shadow">
+      <div class="modal-header py-2 bg-light">
+        <h6 class="modal-title fw-bold">⚙️ Настройка семестров</h6>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <p class="text-muted small text-center mb-3">Перетаскивайте курсы между колонками, чтобы указать, какие из них относятся к текущему семестру. Изменения сохраняются автоматически.</p>
+        <div class="row">
+            <div class="col-6">
+                <h6 class="text-center fw-bold text-muted mb-2">Прошлые семестры / Архив</h6>
+                <ul id="pastSemesterList" class="list-group" style="min-height: 200px; max-height: 400px; overflow-y: auto;" ondragover="allowDrop(event)" ondrop="handleSemesterDrop(event, 'past')"></ul>
+            </div>
+            <div class="col-6">
+                <h6 class="text-center fw-bold text-success mb-2">Текущий семестр</h6>
+                <ul id="currentSemesterList" class="list-group" style="min-height: 200px; max-height: 400px; overflow-y: auto; background: var(--accent-soft); border: 2px dashed var(--accent-border);" ondragover="allowDrop(event)" ondrop="handleSemesterDrop(event, 'current')"></ul>
+            </div>
+        </div>
+      </div>
+      <div class="modal-footer py-1 border-0">
+        <button type="button" class="btn btn-primary btn-sm" onclick="saveMoodleSetup()">Сохранить настройки</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+  <div class="modal fade" id="roleSelectModal" tabindex="-1" data-bs-backdrop="static" data-bs-keyboard="false">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content role-modal border-0 shadow-lg">
+        <div class="modal-body p-4 text-center">
+          <div class="role-logo">🦔</div>
+          <h4 class="fw-bold mb-1">Кто вы?</h4>
+          <p class="text-muted small mb-4">Выберите режим работы. Потом его можно сменить в настройках.</p>
+          <div class="role-options">
+            <button type="button" class="role-option" onclick="chooseUserRole('student')">
+              <span class="role-option-icon">🎓</span>
+              <span class="role-option-title">Студент</span>
+              <span class="role-option-desc">Расписание, заметки, лабораторные, Pro-режим</span>
+            </button>
+            <button type="button" class="role-option" onclick="openTeacherRolePicker()">
+              <span class="role-option-icon">👨‍🏫</span>
+              <span class="role-option-title">Преподаватель</span>
+              <span class="role-option-desc">Своё расписание, аудитория и коллеги</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal fade" id="roleTeacherModal" tabindex="-1" data-bs-backdrop="static" data-bs-keyboard="false">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+      <div class="modal-content border-0 shadow-lg">
+        <div class="modal-header py-2">
+          <h6 class="modal-title fw-bold">👨‍🏫 Ваше ФИО</h6>
+        </div>
+        <div class="modal-body">
+          <p class="small text-muted mb-2">
+            Найдите себя в списке преподавателей — по этому ФИО загрузится ваше расписание.
+          </p>
+          <input type="text" class="form-control form-control-sm mb-2" id="roleTeacherInput"
+                 placeholder="Начните вводить фамилию…" autocomplete="off"
+                 oninput="filterRoleTeachers(this.value)">
+          <div class="small text-muted mb-2" id="roleTeacherHint">Загрузка списка…</div>
+          <div class="role-teacher-list" id="roleTeacherList"></div>
+        </div>
+        <div class="modal-footer py-2 border-0">
+          <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Отмена</button>
+          <button type="button" class="btn btn-primary btn-sm fw-bold" id="roleTeacherConfirm"
+                  onclick="confirmTeacherRole()" disabled>Продолжить</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal fade" id="roomPickerModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+      <div class="modal-content border-0 shadow">
+        <div class="modal-header py-2 bg-light">
+          <h6 class="modal-title fw-bold">🚪 Выбор аудитории</h6>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          <input type="text" class="form-control form-control-sm mb-2" id="roomSearchInput"
+                 placeholder="Поиск по номеру аудитории…">
+          <div class="room-pick-list" id="roomPickerList">
+            <div class="small text-muted p-3 text-center">Загрузка списка аудиторий…</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal fade" id="weatherCityModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content border-0 shadow">
+        <div class="modal-header py-2 bg-body-tertiary">
+          <h6 class="modal-title fw-bold">🌍 Город для прогноза</h6>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          <div class="weather-city-grid" id="weatherCityPresets"></div>
+          <hr class="my-3">
+          <label class="form-label small fw-bold" for="weatherCityUrl">Другой город — ссылка со страницы rp5.ru</label>
+          <input type="url" class="form-control form-control-sm" id="weatherCityUrl"
+                 placeholder="https://rp5.ru/Погода_в_…">
+          <div class="form-text">Откройте нужный город на rp5.ru и скопируйте адрес страницы.</div>
+        </div>
+        <div class="modal-footer py-2 border-0">
+          <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Отмена</button>
+          <button type="button" class="btn btn-primary btn-sm fw-bold" onclick="applyCustomWeatherCity()">Выбрать</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal fade" id="appLockPromptModal" tabindex="-1" aria-labelledby="appLockPromptTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-sm">
+      <div class="modal-content border-0 shadow">
+        <div class="modal-header py-2 bg-body-tertiary">
+          <h6 class="modal-title fw-bold" id="appLockPromptTitle">🔐 Защита входа</h6>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Закрыть"></button>
+        </div>
+        <div class="modal-body">
+          <p class="small text-muted mb-3">
+            Хотите задать пароль при входе в приложение? Он потребуется при каждом следующем запуске.
+          </p>
+          <form id="appLockPromptForm" novalidate>
+            <input type="password" class="form-control form-control-sm mb-2"
+                   id="appLockPromptPassword"
+                   placeholder="Пароль (минимум 4 символа)"
+                   autocomplete="new-password">
+            <input type="password" class="form-control form-control-sm mb-2"
+                   id="appLockPromptPasswordConfirm"
+                   placeholder="Повторите пароль"
+                   autocomplete="new-password">
+            <div id="appLockPromptError" class="text-danger small mb-2 d-none"></div>
+            <button type="submit" id="appLockPromptSaveBtn" class="btn btn-primary btn-sm w-100 fw-bold mb-2">
+              🔒 Задать пароль
+            </button>
+            <button type="button" id="appLockPromptSkipBtn" class="btn btn-outline-secondary btn-sm w-100 fw-bold"
+                    onclick="skipPromptLockSetup()">
+              Не задавать
+            </button>
+          </form>
+        </div>
+        <div class="modal-footer py-2 px-3 border-top bg-body-tertiary justify-content-start">
+          <div class="form-check mb-0">
+            <input class="form-check-input" type="checkbox" id="appLockNeverAskCheckbox">
+            <label class="form-check-label small user-select-none" for="appLockNeverAskCheckbox">
+              Больше не спрашивать
+            </label>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- МОДАЛЬНОЕ ОКНО СМЕНЫ И ДОБАВЛЕНИЯ АККАУНТОВ -->
+  <div class="modal fade" id="accountSwitcherModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content acc-modal-content shadow-lg">
+        <div class="modal-header acc-modal-header">
+          <h5 class="modal-title fw-bold mb-0">👥 Аккаунты</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Закрыть"></button>
+        </div>
+        <div class="modal-body">
+          <div class="small text-muted mb-2">
+            Каждый аккаунт хранит свои файлы, заметки, расписание и сессию Moodle отдельно.
+          </div>
+          <div id="accountsAdminOpsNote" class="acc-admin-ops-note d-none mb-2">
+            🛡️ Администрирование аккаунтами защищено отдельным паролем
+          </div>
+          <div id="accountsListContainer" class="acc-list mb-3"></div>
+
+          <!-- Панель подтверждения удаления аккаунта -->
+          <div id="accountDeletePanel" class="acc-action-panel acc-action-danger d-none mb-2">
+            <div class="d-flex justify-content-between align-items-center mb-1">
+              <span class="fw-bold small text-danger">Удаление аккаунта</span>
+              <button type="button" class="btn btn-sm btn-link text-muted p-0 text-decoration-none" onclick="closeAccountActionPanels()">Отмена</button>
+            </div>
+            <div id="accountDeleteText" class="small mb-2"></div>
+            <div id="accountDeletePasswordWrap" class="mb-2 d-none">
+              <label id="accountDeletePasswordLabel" for="accountDeletePasswordInput" class="form-label small fw-bold mb-1">Пароль</label>
+              <input type="password" id="accountDeletePasswordInput" class="form-control form-control-sm" placeholder="Введите пароль" autocomplete="off">
+            </div>
+            <div id="accountDeleteError" class="text-danger small mb-2 d-none"></div>
+            <button type="button" id="accountDeleteConfirmBtn" class="btn btn-danger btn-sm w-100 fw-bold" onclick="confirmDeleteAccount()">
+              Удалить аккаунт
+            </button>
+          </div>
+
+          <!-- Панель переноса прав администратора -->
+          <div id="accountTransferPanel" class="acc-action-panel d-none mb-2">
+            <div class="d-flex justify-content-between align-items-center mb-1">
+              <span class="fw-bold small">Передать права администратора</span>
+              <button type="button" class="btn btn-sm btn-link text-muted p-0 text-decoration-none" onclick="closeAccountActionPanels()">Отмена</button>
+            </div>
+            <div id="accountTransferText" class="small text-muted mb-2"></div>
+            <div id="accountTransferAdminPwWrap" class="mb-2 d-none">
+              <label id="accountTransferAdminPwLabel" for="accountTransferAdminPwInput" class="form-label small fw-bold mb-1">Пароль текущего администратора</label>
+              <input type="password" id="accountTransferAdminPwInput" class="form-control form-control-sm" placeholder="Введите пароль администратора" autocomplete="off">
+            </div>
+            <div id="accountTransferTargetPwWrap" class="mb-2 d-none">
+              <label for="accountTransferTargetPwInput" class="form-label small fw-bold mb-1">Пароль нового администратора</label>
+              <input type="password" id="accountTransferTargetPwInput" class="form-control form-control-sm" placeholder="Введите пароль целевого аккаунта" autocomplete="off">
+            </div>
+            <div id="accountTransferError" class="text-danger small mb-2 d-none"></div>
+            <button type="button" id="accountTransferConfirmBtn" class="btn btn-primary btn-sm w-100 fw-bold" onclick="confirmTransferAdmin()">
+              Передать права
+            </button>
+          </div>
+
+          <!-- Предупреждение о незащищённом аккаунте-администраторе при добавлении нового аккаунта -->
+          <div id="accountAdminProtectPanel" class="acc-action-panel acc-action-warn d-none mb-2">
+            <div class="d-flex justify-content-between align-items-center mb-1">
+              <span class="fw-bold small">⚠️ Защитите аккаунт-администратор</span>
+              <button type="button" class="btn btn-sm btn-link text-muted p-0 text-decoration-none" onclick="cancelAdminProtectStep()">Назад</button>
+            </div>
+            <div class="small mb-2">
+              Ваш первый аккаунт (администратор) не защищён паролем, поэтому он может быть случайно удалён. Выберите способ защиты перед добавлением нового аккаунта:
+            </div>
+            <div class="d-flex flex-column gap-1 mb-2">
+              <button type="button" id="accProtectModeAdminBtn" class="btn btn-sm btn-outline-primary text-start active" onclick="setAdminProtectMode('admin_account')">
+                🔒 Задать пароль на аккаунт-администратор
+              </button>
+              <button type="button" id="accProtectModeOpsBtn" class="btn btn-sm btn-outline-primary text-start" onclick="setAdminProtectMode('admin_ops')">
+                🛡️ Задать пароль на администрирование аккаунтами
+              </button>
+            </div>
+            <div id="accProtectModeHint" class="small text-muted mb-2"></div>
+            <input type="password" id="accProtectPasswordInput" class="form-control form-control-sm mb-2" placeholder="Пароль (минимум 4 символа)" autocomplete="new-password">
+            <input type="password" id="accProtectPasswordConfirm" class="form-control form-control-sm mb-2" placeholder="Повторите пароль" autocomplete="new-password">
+            <div id="accProtectError" class="text-danger small mb-2 d-none"></div>
+            <button type="button" id="accProtectSaveBtn" class="btn btn-primary btn-sm w-100 fw-bold" onclick="submitAdminProtectAndCreate()">
+              Сохранить пароль и добавить аккаунт
+            </button>
+          </div>
+
+          <button type="button" id="accountAddToggleBtn" class="btn btn-outline-primary w-100 fw-bold" onclick="toggleAddAccountPanel(true)">
+            ＋ Добавить аккаунт
+          </button>
+
+          <div id="accountAddPanel" class="acc-add-panel d-none mt-2">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+              <span class="fw-bold small">Новый аккаунт</span>
+              <button type="button" class="btn btn-sm btn-link text-muted p-0 text-decoration-none" onclick="toggleAddAccountPanel(false)">Отмена</button>
+            </div>
+            <div class="btn-group w-100 mb-3" role="group" aria-label="Тип аккаунта">
+              <button type="button" id="accAddRoleStudentBtn" class="btn btn-sm btn-outline-primary active" onclick="setAddAccountRole('student')">Студент</button>
+              <button type="button" id="accAddRoleTeacherBtn" class="btn btn-sm btn-outline-primary" onclick="setAddAccountRole('teacher')">Преподаватель</button>
+            </div>
+
+            <div id="accAddStudentFields">
+              <label for="accAddGroupInput" class="form-label small fw-bold mb-1">Группа</label>
+              <input type="text" id="accAddGroupInput" class="form-control form-control-sm mb-2" placeholder="Например, ИВТ/б-24-2-о" autocomplete="off">
+              <label for="accAddSubgroupInput" class="form-label small fw-bold mb-1">Подгруппа</label>
+              <select id="accAddSubgroupInput" class="form-select form-select-sm mb-2">
+                <option value="0">Все подгруппы</option>
+                <option value="1">1 подгруппа</option>
+                <option value="2">2 подгруппа</option>
+              </select>
+            </div>
+
+            <div id="accAddTeacherFields" class="d-none">
+              <label for="accAddTeacherInput" class="form-label small fw-bold mb-1">ФИО преподавателя</label>
+              <input type="text" id="accAddTeacherInput" class="form-control form-control-sm mb-1" placeholder="Начните вводить фамилию..." autocomplete="off">
+              <div id="accAddTeacherHint" class="small text-muted mb-1"></div>
+              <div id="accAddTeacherList" class="role-teacher-list mb-2"></div>
+            </div>
+
+            <div id="accountAddError" class="text-danger small mb-2 d-none"></div>
+            <button type="button" id="accountAddSubmitBtn" class="btn btn-primary btn-sm w-100 fw-bold" onclick="createNewAccountSubmit()">
+              Добавить и перейти
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+<script src="/vendor/bootstrap.bundle.min.js?v={{ app_version }}"
+        onerror="document.write('&lt;script src=&quot;https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js&quot;&gt;&lt;\/script&gt;')"></script>
+
+<script src="/static/js/state.js?v={{ app_version }}"></script>
+<script src="/static/js/utils.js?v={{ app_version }}"></script>
+<script src="/static/js/dev-mode.js?v={{ app_version }}"></script>
+<script src="/static/js/ui.js?v={{ app_version }}"></script>
+<script src="/static/js/api.js?v={{ app_version }}"></script>
+<script src="/static/js/app-lock.js?v={{ app_version }}"></script>
+<script src="/static/js/accounts.js?v={{ app_version }}"></script>
+<script src="/static/js/role.js?v={{ app_version }}"></script>
+<script src="/static/js/autocomplete.js?v={{ app_version }}"></script>
+<script src="/static/js/weeks.js?v={{ app_version }}"></script>
+<script src="/static/js/mini-calendar.js?v={{ app_version }}"></script>
+
+<script src="/static/js/calendar-cards.js?v={{ app_version }}"></script>
+<script src="/static/js/calendar-day.js?v={{ app_version }}"></script>
+<script src="/static/js/calendar.js?v={{ app_version }}"></script>
+
+<script src="/static/js/navigation.js?v={{ app_version }}"></script>
+<script src="/static/js/status.js?v={{ app_version }}"></script>
+<script src="/static/js/tasks.js?v={{ app_version }}"></script>
+<script src="/static/js/custom-schedule.js?v={{ app_version }}"></script>
+<script src="/static/js/friends.js?v={{ app_version }}"></script>
+
+<script src="/static/js/lab-items.js?v={{ app_version }}"></script>
+<script src="/static/js/widgets-stats.js?v={{ app_version }}"></script>
+<script src="/static/js/widgets-labs.js?v={{ app_version }}"></script>
+<script src="/static/js/widgets-suggestions.js?v={{ app_version }}"></script>
+<script src="/static/js/widgets.js?v={{ app_version }}"></script>
+<script src="/static/js/weather.js?v={{ app_version }}"></script>
+<script src="/static/js/room-schedule.js?v={{ app_version }}"></script>
+<script src="/static/js/room-occupancy.js?v={{ app_version }}"></script>
+<script src="/static/js/teaching-load.js?v={{ app_version }}"></script>
+
+<script src="/static/js/search.js?v={{ app_version }}"></script>
+<script src="/static/js/refresh.js?v={{ app_version }}"></script>
+<script src="/static/js/custom-theme.js?v={{ app_version }}"></script>
+<script src="/static/js/main.js?v={{ app_version }}"></script>
+<script src="/static/js/settings.js?v={{ app_version }}"></script>
+<script src="/static/js/notifications.js?v={{ app_version }}"></script>
+<script src="/static/js/hotkeys.js?v={{ app_version }}"></script>
+<script src="/static/js/teachers.js?v={{ app_version }}"></script>
+
+<script src="/static/js/hedgehog-poems.js?v={{ app_version }}"></script>
+<script src="/static/js/sleep-mode.js?v={{ app_version }}"></script>
+<script src="/static/js/moodle-pro.js?v={{ app_version }}"></script>
+<script src="/static/js/updater.js?v={{ app_version }}"></script>
+</body>
+</html>

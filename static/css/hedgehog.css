@@ -1,0 +1,528 @@
+/* ============================================================
+   hedgehog.css — контейнеры и адаптивная палитра SVG-маскота.
+   ============================================================ */
+
+/* --- Палитра по умолчанию (светлая тема) --- */
+:root {
+  --hh-body:        #f5d9a8;
+  --hh-body-shade:  #dcb87c;
+  --hh-quills:      #6b3f1a;
+  --hh-quills-dark: #4a2a0e;
+  --hh-dark:        #1f2937;
+  --hh-blush:       #f28b8b;
+  --hh-window:      #ffffff;
+  --hh-stroke:      #2a1505;
+  --hh-shadow:      rgba(0, 0, 0, 0.28);
+  --hh-accent: var(--accent, #818cf8);
+}
+
+/* --- Тёмная тема: «лунный ёжик» --- */
+:root[data-theme="dark"] {
+  --hh-body:        #c8c3dc;
+  --hh-body-shade:  #a09ab8;
+  --hh-quills:      #3a3a6a;
+  --hh-quills-dark: #1e1e4a;
+  --hh-dark:        #0a0e1a;
+  --hh-blush:       #c97a8a;
+  --hh-stroke:      #8b9bd4;
+  --hh-shadow:      rgba(129, 140, 248, 0.28);
+}
+
+/* --- Лесная тема --- */
+:root[data-theme="forest"] {
+  --hh-body:        #d4b88a;
+  --hh-body-shade:  #b89b6a;
+  --hh-quills:      #3f5a2a;
+  --hh-quills-dark: #24380f;
+  --hh-blush:       #e8a08a;
+  --hh-stroke:      #1a2a0a;
+  --hh-shadow:      rgba(20, 60, 30, 0.32);
+}
+
+/* --- Закат --- */
+:root[data-theme="sunset"] {
+  --hh-body:        #f6c89a;
+  --hh-body-shade:  #d99d6e;
+  --hh-quills:      #c14a1a;
+  --hh-quills-dark: #8a2e08;
+  --hh-blush:       #f08888;
+  --hh-stroke:      #4a1a08;
+  --hh-shadow:      rgba(90, 30, 10, 0.32);
+}
+
+/* --- Океан --- */
+:root[data-theme="ocean"] {
+  --hh-body:        #e0dcd0;
+  --hh-body-shade:  #b9c0c4;
+  --hh-quills:      #4a5e6e;
+  --hh-quills-dark: #2f3e4b;
+  --hh-stroke:      #2a3a48;
+}
+
+/* --- Южный парк --- */
+:root[data-theme="southpark"] {
+  --hh-body:        #f6e2bc;
+  --hh-body-shade:  #d8b878;
+  --hh-quills:      #8c4a1e;
+  --hh-quills-dark: #5a2a10;
+  --hh-stroke:      #2a1a10;
+}
+
+/* --- Аниме --- */
+:root[data-theme="anime"] {
+  --hh-body:        #fbe6dc;
+  --hh-body-shade:  #e9bcb0;
+  --hh-quills:      #b0708a;
+  --hh-quills-dark: #7a4a60;
+  --hh-blush:       #ffa8c4;
+  --hh-stroke:      #5a2e3e;
+}
+
+/* --- OLED Deep --- */
+:root[data-theme="oled"] {
+  --hh-body:        #c8d4e0;
+  --hh-body-shade:  #9aacbe;
+  --hh-quills:      #1a3a5a;
+  --hh-quills-dark: #0a1e30;
+  --hh-dark:        #000000;
+  --hh-blush:       #ff6bb0;
+  --hh-stroke:      #00d4ff;
+  --hh-shadow:      rgba(0, 212, 255, 0.35);
+}
+
+/* --- OLED Warm --- */
+:root[data-theme="oled-warm"] {
+  --hh-body:        #e8d4a8;
+  --hh-body-shade:  #c0a070;
+  --hh-quills:      #9a6830;
+  --hh-quills-dark: #6a4218;
+  --hh-dark:        #0a0806;
+  --hh-stroke:      #b09068;
+  --hh-shadow:      rgba(0, 0, 0, 0.90);
+}
+
+/* ============================================================
+   Контейнеры для drag-n-drop
+   ============================================================ */
+
+.drag-hedgehog-wrap {
+  position: fixed;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+  z-index: 2147483000;
+  will-change: transform;
+  transition: none;
+}
+
+.drag-hedgehog-wrap > .drag-hedgehog {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.drag-hedgehog {
+  --leg-duration: 0.5s;
+  display: block;
+  pointer-events: none;
+  user-select: none;
+  line-height: 0;
+  filter: drop-shadow(0 8px 16px var(--hh-shadow, rgba(0, 0, 0, 0.28)));
+}
+
+.drag-hedgehog svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  transition: none;
+  transform-origin: center center;
+  overflow: visible;
+}
+
+.drag-hedgehog.is-flipped svg {
+  transform: scaleX(-1);
+}
+
+/* ============================================================
+   ПРЕЛОАДЕР V2.1 (Плавный морфинг и пыль)
+   ============================================================ */
+
+.hh-preloader {
+  width: 100px;
+  height: 100px;
+  display: inline-block;
+  overflow: visible;
+}
+
+.hh-preloader path,
+.hh-preloader circle,
+.hh-preloader ellipse {
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* --- ДВИЖЕНИЕ --- */
+
+.hh-state-ball {
+  transform-origin: 50px 58px;
+  animation: hh-ball-switch 8s infinite cubic-bezier(0.4, 0.0, 0.2, 1);
+}
+
+.hh-ball-spinner {
+  transform-origin: 50px 58px;
+  animation: hh-ball-spin 8s infinite linear;
+}
+
+.hh-state-run {
+  transform-origin: 48px 60px;
+  animation: hh-run-switch 8s infinite cubic-bezier(0.4, 0.0, 0.2, 1);
+}
+
+.hh-runner-bounce {
+  transform-origin: 50px 60px;
+  animation: hh-run-bob 0.25s infinite ease-in-out;
+}
+
+.hh-ear {
+  transform-origin: 50px 48px;
+  animation: hh-ear-wiggle 0.25s infinite ease-in-out alternate;
+}
+
+/* Лапки */
+.hh-leg-1 { animation: hh-leg-cycle 0.28s infinite linear 0s; }
+.hh-leg-2 { animation: hh-leg-cycle 0.28s infinite linear -0.14s; }
+.hh-leg-3 { animation: hh-leg-cycle 0.28s infinite linear -0.07s; }
+.hh-leg-4 { animation: hh-leg-cycle 0.28s infinite linear -0.21s; }
+
+/* Пыль при ударе/раскрытии */
+.hh-puff {
+  transform-origin: 20px 76px;
+  animation: hh-puff-anim 8s infinite ease-out;
+}
+.hh-puff-2 {
+  transform-origin: 30px 80px;
+  animation: hh-puff-anim 8s infinite ease-out 0.1s;
+}
+
+/* Тень и линии скорости на земле */
+.hh-shadow {
+  transform-origin: 50px 80px;
+  animation: hh-shadow-morph 8s infinite cubic-bezier(0.4, 0.0, 0.2, 1);
+}
+
+.hh-dust-1 { animation: hh-ground-move 0.55s infinite linear; }
+.hh-dust-2 { animation: hh-ground-move 0.55s infinite linear -0.27s; }
+
+
+/* ==========================================================================
+   KEYFRAMES
+   ========================================================================== */
+
+/* Вращение шара */
+@keyframes hh-ball-spin {
+  0%   { transform: rotate(0deg); }
+  100% { transform: rotate(2880deg); }
+}
+
+/* 0-60%: катится
+   60-62.5%: сжимается (подготовка)
+   62.5-65%: вытягивается и исчезает
+   65-94%: скрыт
+   94-96%: приземляется с отскоком
+   96-100%: катится */
+@keyframes hh-ball-switch {
+  0%, 60% {
+    transform: translate(0px, 0px) scale(1);
+    opacity: 1;
+  }
+  /* Сжатие перед раскрытием */
+  61.5% {
+    transform: translate(2px, 3px) scale(1.15, 0.85);
+    opacity: 1;
+  }
+  /* Растягивается по земле и растворяется */
+  64% {
+    transform: translate(-4px, 4px) scale(1.2, 0.4);
+    opacity: 0;
+  }
+  65%, 93.5% {
+    transform: translate(-10px, 4px) scale(0.1);
+    opacity: 0;
+  }
+  /* Появление из кувырка */
+  95.5% {
+    transform: translate(4px, -1px) scale(0.8, 1.2);
+    opacity: 0.9;
+  }
+  /* Отскок */
+  97% {
+    transform: translate(1px, 2px) scale(1.1, 0.9);
+    opacity: 1;
+  }
+  100% {
+    transform: translate(0px, 0px) scale(1);
+    opacity: 1;
+  }
+}
+
+/* 0-60%: скрыт
+   61.5-64%: раскрывается (выпрыгивает)
+   64-66%: приземляется, сплющивается
+   66-92%: бежит
+   92-94%: поджимает лапки (кувырок)
+   94-100%: исчезает в шаре */
+@keyframes hh-run-switch {
+  0%, 60% {
+    transform: translate(-10px, 3px) scale(0.2) rotate(-45deg);
+    opacity: 0;
+  }
+  /* Выкатывается вперед из клубка */
+  61.5% {
+    transform: translate(-4px, 2px) scale(0.6, 0.5) rotate(-20deg);
+    opacity: 0.7;
+  }
+  /* Резко вытягивается вперед */
+  64% {
+    transform: translate(5px, -2px) scale(1.15, 0.85) rotate(5deg);
+    opacity: 1;
+  }
+  /* Приземление со сплющиванием */
+  65.5% {
+    transform: translate(2px, 1px) scale(0.95, 1.05) rotate(-1deg);
+    opacity: 1;
+  }
+  /* Бег */
+  67%, 92% {
+    transform: translate(2px, 0px) scale(1) rotate(0deg);
+    opacity: 1;
+  }
+  /* Кувырок вперед */
+  94% {
+    transform: translate(6px, 2px) scale(0.9, 0.9) rotate(25deg);
+    opacity: 1;
+  }
+  /* Сжимается обратно в клубок */
+  96%, 100% {
+    transform: translate(10px, 4px) scale(0.2) rotate(80deg);
+    opacity: 0;
+  }
+}
+
+/* Пыль */
+@keyframes hh-puff-anim {
+  0%, 61% { transform: scale(0); opacity: 0; }
+  63.5%   { transform: scale(1.5); opacity: 0.6; }
+  67%     { transform: scale(2.5); opacity: 0; }
+  100%    { transform: scale(0); opacity: 0; }
+}
+
+/* Остальные анимации без изменений */
+@keyframes hh-run-bob {
+  0%, 100% { transform: translateY(0.8px) rotate(0.8deg); }
+  50%      { transform: translateY(-2.2px) rotate(-1.2deg); }
+}
+
+@keyframes hh-ear-wiggle {
+  0%   { transform: rotate(-4deg); }
+  100% { transform: rotate(6deg); }
+}
+
+@keyframes hh-leg-cycle {
+  0%   { transform: translate(4.5px, -1px) rotate(-25deg); }
+  25%  { transform: translate(4px, 1.5px) rotate(-10deg); }
+  50%  { transform: translate(-4.5px, 1.5px) rotate(25deg); }
+  75%  { transform: translate(-1px, -3.5px) rotate(5deg); }
+  100% { transform: translate(4.5px, -1px) rotate(-25deg); }
+}
+
+@keyframes hh-shadow-morph {
+  0%, 60%, 96%, 100% { transform: scaleX(0.78); opacity: 0.22; }
+  63%, 94%           { transform: translateX(2px) scaleX(1.18); opacity: 0.28; }
+}
+
+@keyframes hh-ground-move {
+  0%   { transform: translateX(30px) scaleX(0.4); opacity: 0; }
+  25%  { opacity: 0.45; }
+  75%  { opacity: 0.45; }
+  100% { transform: translateX(-32px) scaleX(1.1); opacity: 0; }
+}
+
+/* ============================================================
+   ПРАВАЯ ПАНЕЛЬ: КНОПКА «ДОБАВИТЬ ВИДЖЕТЫ» + ЁЖИК-ПРОВОДНИК
+   ============================================================ */
+
+.widgets-empty-card {
+  border-radius: 12px;
+  background: var(--bg-surface);
+  border: 1.5px dashed var(--border-color);
+  box-shadow: var(--shadow-sm);
+  transition: border-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease, background-color 0.2s ease;
+}
+
+.widgets-empty-card:hover {
+  border-color: var(--accent);
+  box-shadow: 0 6px 18px color-mix(in srgb, var(--accent) 20%, transparent);
+  transform: translateY(-1px);
+}
+
+.widgets-empty-btn {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 26px 16px;
+  border: none;
+  border-radius: 11px;
+  background: transparent;
+  color: var(--text-primary);
+  cursor: pointer;
+  transition: color 0.2s ease, background-color 0.2s ease;
+}
+
+.widgets-empty-btn:hover {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.widgets-empty-btn:active {
+  transform: scale(0.985);
+}
+
+.widgets-empty-plus {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.5rem;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--accent);
+  background: var(--accent-soft);
+  border: 1px solid var(--accent-border);
+  transition: transform 0.22s ease, background-color 0.22s ease, border-color 0.22s ease, color 0.22s ease;
+}
+
+.widgets-empty-btn:hover .widgets-empty-plus {
+  transform: scale(1.08) rotate(90deg);
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--text-invert);
+}
+
+.widgets-empty-label {
+  font-size: 0.92rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+
+/* --- Ёжик-проводник, бегущий к настройкам и вкладке «Виджеты» --- */
+.hh-guide-actor {
+  position: fixed;
+  left: 0;
+  top: 0;
+  width: 68px;
+  height: 56px;
+  pointer-events: none;
+  user-select: none;
+  z-index: 2147483000;
+  will-change: transform, opacity;
+  filter: drop-shadow(0 6px 12px var(--hh-shadow, rgba(0, 0, 0, 0.28)));
+}
+
+.hh-guide-inner {
+  width: 100%;
+  height: 100%;
+  transform-origin: center center;
+  transition: transform 0.14s ease;
+}
+
+.hh-guide-inner.flip {
+  transform: scaleX(-1);
+}
+
+.hh-guide-actor svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.hh-guide-actor.is-running .hh-guide-bob {
+  transform-origin: 50px 58px;
+  animation: hh-run-bob 0.22s infinite ease-in-out;
+}
+
+.hh-guide-actor.is-running .hh-guide-ear {
+  transform-origin: 52px 46px;
+  animation: hh-ear-wiggle 0.22s infinite ease-in-out alternate;
+}
+
+.hh-guide-actor.is-running .hh-guide-leg-1 { animation: hh-leg-cycle 0.24s infinite linear 0s; }
+.hh-guide-actor.is-running .hh-guide-leg-2 { animation: hh-leg-cycle 0.24s infinite linear -0.12s; }
+.hh-guide-actor.is-running .hh-guide-leg-3 { animation: hh-leg-cycle 0.24s infinite linear -0.06s; }
+.hh-guide-actor.is-running .hh-guide-leg-4 { animation: hh-leg-cycle 0.24s infinite linear -0.18s; }
+
+.hh-guide-actor.is-pressing .hh-guide-bob {
+  transform-origin: 50px 68px;
+  animation: hh-guide-boop 0.28s cubic-bezier(0.3, 1.4, 0.5, 1) forwards;
+}
+
+.hh-guide-actor.is-celebrating .hh-guide-bob {
+  transform-origin: 50px 68px;
+  animation: hh-guide-hop 0.42s cubic-bezier(0.25, 1.45, 0.4, 1) forwards;
+}
+
+@keyframes hh-guide-boop {
+  0%   { transform: translateY(0) scale(1, 1); }
+  45%  { transform: translateY(6px) scale(1.12, 0.84) rotate(8deg); }
+  100% { transform: translateY(0) scale(1, 1) rotate(0deg); }
+}
+
+@keyframes hh-guide-hop {
+  0%   { transform: translateY(0) scale(1, 1); }
+  35%  { transform: translateY(-10px) scale(0.95, 1.08); }
+  70%  { transform: translateY(2px) scale(1.06, 0.94); }
+  100% { transform: translateY(0) scale(1, 1); }
+}
+
+.hh-guide-spark {
+  position: fixed;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  pointer-events: none;
+  z-index: 2147482999;
+  background: var(--accent, #6366f1);
+  box-shadow: 0 0 8px var(--accent, #6366f1);
+  animation: hh-guide-spark-pop 0.48s ease-out forwards;
+}
+
+@keyframes hh-guide-spark-pop {
+  0%   { transform: translate(-50%, -50%) scale(0.4); opacity: 0.95; }
+  100% { transform: translate(calc(-50% + var(--dx, 0px)), calc(-50% + var(--dy, 0px))) scale(1.3); opacity: 0; }
+}
+
+.hh-guide-press {
+  animation: hh-guide-target-press 0.36s ease-out !important;
+}
+
+.hh-guide-press-gear {
+  animation: hh-guide-gear-press 0.45s cubic-bezier(0.3, 1.35, 0.5, 1) !important;
+}
+
+@keyframes hh-guide-target-press {
+  0%   { transform: scale(1); box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent, #6366f1) 55%, transparent); }
+  38%  { transform: scale(0.91); box-shadow: 0 0 0 7px color-mix(in srgb, var(--accent, #6366f1) 28%, transparent); }
+  100% { transform: scale(1); box-shadow: 0 0 0 12px transparent; }
+}
+
+@keyframes hh-guide-gear-press {
+  0%   { transform: scale(1) rotate(0deg); box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent, #6366f1) 60%, transparent); }
+  35%  { transform: scale(0.88) rotate(-25deg); box-shadow: 0 0 0 8px color-mix(in srgb, var(--accent, #6366f1) 30%, transparent); }
+  75%  { transform: scale(1.06) rotate(45deg); }
+  100% { transform: scale(1) rotate(0deg); box-shadow: 0 0 0 14px transparent; }
+}

@@ -1,0 +1,1 @@
+"""Новый desktop-слой EZHednevnik."""

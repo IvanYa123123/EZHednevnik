@@ -1,0 +1,1161 @@
+/* ============================================================
+   sleep-mode.css — спящий режим: ёжики, роли, искры
+   ============================================================ */
+
+body {
+    position: relative;
+}
+
+/* Глобальное скрытие курсора, когда ежик его украл */
+body.cursor-hidden,
+body.cursor-hidden * {
+    cursor: none !important;
+}
+
+/* ============================================================
+   1. СЦЕНА
+   ============================================================ */
+
+.sleep-stage {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    pointer-events: none;
+    overflow: hidden;
+    z-index: 2147483647;
+}
+
+/* Когда открыто окно Pro-режима — спящий режим и подсветка светлячков остаются позади окна */
+body:has(#moodleModal.show) .sleep-stage,
+body.moodle-modal-open .sleep-stage {
+    z-index: 1990;
+}
+
+.sleep-sparks {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    overflow: hidden;
+}
+
+/* ============================================================
+   2. ЁЖИК — КОНТЕЙНЕР
+   ============================================================ */
+
+.hh-sleep {
+    position: absolute;
+    left: 0;
+    top: 0;
+    pointer-events: none;
+    will-change: transform;
+    opacity: 0;
+    animation: sleepFadeIn 0.6s ease forwards;
+    filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.15));
+    z-index: 2147483647; 
+}
+
+@keyframes sleepFadeIn {
+    from { opacity: 0; }
+    to   { opacity: 1; }
+}
+
+.hh-inner {
+    width: 100%;
+    height: 100%;
+    transform-origin: center center;
+}
+
+.hh-inner.flip {
+    transform: scaleX(-1);
+}
+
+.hh-body {
+    width: 100%;
+    height: 100%;
+    position: relative;
+}
+
+/* Погода над ёжиком: эмодзи + анимация по типу погоды */
+.hh-weather-fx {
+    position: absolute;
+    left: 50%;
+    bottom: calc(100% + 2px);
+    width: 132px;
+    height: 80px;
+    margin-left: -66px;
+    pointer-events: none;
+    z-index: 6;
+}
+
+.hh-weather-emoji {
+    position: absolute;
+    left: 50%;
+    top: 28px;
+    transform: translateX(-50%);
+    font-size: 26px;
+    line-height: 1;
+    pointer-events: none;
+    filter: drop-shadow(0 2px 4px rgba(0,0,0,.25));
+    animation: hhWeatherPop 0.35s cubic-bezier(.2,.9,.35,1.4) both;
+}
+
+@keyframes hhWeatherPop {
+    from { opacity: 0; transform: translateX(-50%) scale(.4) translateY(8px); }
+    to   { opacity: 1; transform: translateX(-50%) scale(1) translateY(0); }
+}
+
+/* Тучи сгущаются и мягко плывут */
+.hh-cloud {
+    position: absolute;
+    top: 6px;
+    left: 34px;
+    width: 46px;
+    height: 16px;
+    background: linear-gradient(180deg, #f8fbff 0%, #dce7f3 62%, #bdcfe3 100%);
+    border-radius: 999px;
+    box-shadow:
+        0 4px 10px rgba(42, 68, 98, .18),
+        inset 0 2px 3px rgba(255, 255, 255, .85),
+        inset 0 -3px 5px rgba(100, 130, 165, .20);
+    opacity: 0;
+    will-change: transform, opacity;
+    animation:
+        hhCloudGather 1.05s cubic-bezier(0.22, 1, 0.36, 1) var(--hh-delay, 0s) forwards,
+        hhCloudDrift var(--hh-drift-dur, 4.2s) ease-in-out calc(var(--hh-delay, 0s) + 1.05s) infinite;
+}
+.hh-cloud::before,
+.hh-cloud::after {
+    content: "";
+    position: absolute;
+    background: radial-gradient(circle at 38% 30%, #ffffff 0%, #e4edf7 58%, #c7d6e8 100%);
+    border-radius: 50%;
+    box-shadow: inset -2px -3px 5px rgba(110, 140, 175, .18);
+}
+.hh-cloud::before { left: 7px;  top: -12px; width: 25px; height: 25px; }
+.hh-cloud::after  { left: 25px; top: -7px;  width: 18px; height: 18px; }
+.hh-cloud.c1 {
+    --hh-from: -38px;
+    --hh-delay: .04s;
+    --hh-drift-x: 6px;
+    --hh-drift-y: -2.5px;
+    --hh-drift-dur: 4.1s;
+    --hh-target-opacity: .98;
+    z-index: 3;
+}
+.hh-cloud.c2 {
+    --hh-from: 28px;
+    --hh-delay: .18s;
+    --hh-drift-x: -5px;
+    --hh-drift-y: 2px;
+    --hh-drift-dur: 4.8s;
+    --hh-target-opacity: .94;
+    top: -1px; left: 56px; width: 38px; height: 14px;
+    filter: brightness(.97);
+    z-index: 2;
+}
+.hh-cloud.c3 {
+    --hh-from: 42px;
+    --hh-delay: .32s;
+    --hh-drift-x: 4.5px;
+    --hh-drift-y: -2px;
+    --hh-drift-dur: 5.2s;
+    --hh-target-opacity: .88;
+    top: 13px; left: 4px; width: 36px; height: 13px;
+    filter: brightness(.95);
+    z-index: 2;
+}
+.hh-cloud.c4 {
+    --hh-from: -48px;
+    --hh-delay: .46s;
+    --hh-drift-x: -6px;
+    --hh-drift-y: -1.5px;
+    --hh-drift-dur: 4.5s;
+    --hh-target-opacity: .80;
+    top: 19px; left: 48px; width: 32px; height: 12px;
+    filter: brightness(.92);
+    z-index: 1;
+}
+.hh-cloud.c5 {
+    --hh-from: 54px;
+    --hh-delay: .58s;
+    --hh-drift-x: -4px;
+    --hh-drift-y: 2.5px;
+    --hh-drift-dur: 5.6s;
+    --hh-target-opacity: .74;
+    top: -5px; left: 82px; width: 28px; height: 11px;
+    filter: brightness(.90);
+    z-index: 1;
+}
+
+/* Дождевые тучи чуть глубже и контрастнее */
+.hh-weather-fx:has(.hh-rain-drop) .hh-cloud {
+    background: linear-gradient(180deg, #d7e2ee 0%, #9fb3c9 60%, #7388a1 100%);
+    box-shadow:
+        0 5px 12px rgba(24, 38, 56, .28),
+        inset 0 2px 3px rgba(240, 248, 255, .45),
+        inset 0 -3px 6px rgba(45, 62, 84, .32);
+}
+.hh-weather-fx:has(.hh-rain-drop) .hh-cloud::before,
+.hh-weather-fx:has(.hh-rain-drop) .hh-cloud::after {
+    background: radial-gradient(circle at 38% 30%, #e4edf6 0%, #a5b8cd 58%, #778ca6 100%);
+}
+
+@keyframes hhCloudGather {
+    0%   { opacity: 0; transform: translate3d(var(--hh-from, -20px), 4px, 0) scale(.55); }
+    65%  { opacity: var(--hh-target-opacity, 1); transform: translate3d(0, -1.5px, 0) scale(1.04); }
+    100% { opacity: var(--hh-target-opacity, 1); transform: translate3d(0, 0, 0) scale(1); }
+}
+
+@keyframes hhCloudDrift {
+    0%, 100% { opacity: var(--hh-target-opacity, 1); transform: translate3d(0, 0, 0) scale(1); }
+    50%      { opacity: var(--hh-target-opacity, 1); transform: translate3d(var(--hh-drift-x, 5px), var(--hh-drift-y, -2px), 0) scale(1.035); }
+}
+
+/* Дождь */
+.hh-rain-drop {
+    position: absolute;
+    top: 27px;
+    width: 2px;
+    height: 9px;
+    border-radius: 2px;
+    background: linear-gradient(#bfe3ff, #4aa3e8);
+    opacity: 0;
+    animation: hhRainFall .75s linear infinite;
+}
+@keyframes hhRainFall {
+    0%   { opacity: 0; transform: translateY(0); }
+    18%  { opacity: 1; }
+    100% { opacity: 0; transform: translateY(43px); }
+}
+
+/* Солнце с лучиками */
+.hh-sun-rays {
+    position: absolute;
+    left: 50%;
+    top: 12px;
+    width: 58px;
+    height: 58px;
+    margin-left: -29px;
+    border-radius: 50%;
+    background: repeating-conic-gradient(from 0deg,
+        rgba(255, 202, 40, .85) 0deg 4deg,
+        transparent 4deg 26deg);
+    animation: hhSunRays 9s linear infinite;
+    opacity: .9;
+}
+.hh-sun-core {
+    position: absolute;
+    left: 50%;
+    top: 23px;
+    width: 36px;
+    height: 36px;
+    margin-left: -18px;
+    border-radius: 50%;
+    background: radial-gradient(circle, #fff8cf 0%, rgba(255, 213, 79, .85) 45%, transparent 72%);
+    animation: hhSunGlow 2.4s ease-in-out infinite;
+}
+@keyframes hhSunRays {
+    to { transform: rotate(360deg); }
+}
+@keyframes hhSunGlow {
+    0%, 100% { transform: scale(1); opacity: .85; }
+    50%      { transform: scale(1.12); opacity: 1; }
+}
+
+/* Снег */
+.hh-snowflake {
+    position: absolute;
+    top: 20px;
+    color: #cfeaff;
+    font-size: 12px;
+    line-height: 1;
+    text-shadow: 0 1px 3px rgba(60, 110, 160, .45);
+    opacity: 0;
+    animation: hhSnowFall 2s linear infinite;
+}
+@keyframes hhSnowFall {
+    0%   { opacity: 0; transform: translate(0, 0) rotate(0deg); }
+    15%  { opacity: 1; }
+    50%  { transform: translate(5px, 20px) rotate(90deg); }
+    100% { opacity: 0; transform: translate(-4px, 44px) rotate(180deg); }
+}
+
+.hh-normal-wrap {
+    width: 100%;
+    height: 100%;
+    transition: transform 0.4s ease, opacity 0.4s ease;
+    transform-origin: center center;
+}
+
+.hh-normal-wrap svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+}
+
+/* ============================================================
+   3. ЛАПЫ И ТЕЛО
+   ============================================================ */
+
+@keyframes sleepLegSwing {
+    0%, 100% { transform: rotate(-25deg); }
+    50%      { transform: rotate( 25deg); }
+}
+
+.hh-sleep .leg {
+    animation: sleepLegSwing 0.25s infinite ease-in-out;
+    transform-box: fill-box;
+    transform-origin: center top;
+    transition: transform 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+}
+.hh-sleep .leg-back1  { animation-delay: -0.06s; }
+.hh-sleep .leg-back2  { animation-delay: -0.18s; }
+.hh-sleep .leg-front1 { animation-delay: -0.12s; }
+.hh-sleep .leg-front2 { animation-delay:  0s;    }
+
+/* Пока ёжик прыгает по календарю (.calendar-jumping), стандартное
+   правило покоя .resting не должно отключать лапки — ими управляет
+   keyframe legPushOff (см. секцию 13). */
+.hh-sleep.resting:not(.calendar-jumping) .leg {
+    animation: none !important;
+    transform: rotate(0deg) !important;
+}
+
+.hh-sleep.rolling .leg {
+    animation: none !important;
+    transform: rotate(75deg) translateY(4px) !important;
+    transition: transform 0.4s ease;
+}
+
+@keyframes sleepBobY {
+    0%, 100% { transform: translateY(0); }
+    50%      { transform: translateY(-2px); }
+}
+
+.hh-sleep .bob {
+    animation: sleepBobY 0.25s infinite ease-in-out;
+    transition: transform 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.hh-sleep.resting .bob {
+    animation: none !important;
+}
+
+/* ============================================================
+   4. УШКО И ПРОПС
+   ============================================================ */
+
+@keyframes sleepEarWiggle {
+    0%   { transform: rotate(-6deg); }
+    100% { transform: rotate( 8deg); }
+}
+
+.hh-sleep .ear {
+    transform-origin: 52px 46px;
+    animation: sleepEarWiggle 0.35s infinite ease-in-out alternate;
+}
+
+.hh-sleep.resting .ear {
+    animation: none !important;
+}
+
+@keyframes sleepPropBob {
+    0%, 100% { transform: translateY(0)     rotate(-4deg); }
+    50%      { transform: translateY(-2px)  rotate( 4deg); }
+}
+
+.hh-sleep .prop {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: sleepPropBob 1.1s infinite ease-in-out;
+}
+
+.hh-sleep.resting .prop {
+    animation: none !important;
+}
+
+/* ============================================================
+   5. БАЗОВЫЕ АНИМАЦИИ (IDLE)
+   ============================================================ */
+
+@keyframes scratchLeg {
+    0%, 100% { transform: rotate(45deg) translate(0px, 2px) scale(0.7); }
+    50%      { transform: rotate(10deg) translate(0px, -4px) scale(0.8); }
+}
+
+.hh-sleep.idle-sniff .bob {
+    transform: translateY(4px) rotate(-5deg);
+    transform-origin: 50px 70px;
+}
+
+@keyframes lookAround {
+    0%, 100% { transform: rotate(0); }
+    25% { transform: rotate(-8deg); }
+    75% { transform: rotate(8deg); }
+}
+.hh-sleep.idle-look_around .bob {
+    animation: lookAround 1.5s infinite ease-in-out;
+    transform-origin: 50px 70px;
+}
+
+/* ============================================================
+   6. СИДЯЩИЙ ЕЖИК (РЕАЛИСТИЧНАЯ ПОЗА)
+   ============================================================ */
+
+.hh-sleep.sitting .bob {
+    animation: none !important;
+    transform: translateY(8px) scaleY(0.90);
+    transform-origin: 50px 78px;
+}
+
+.hh-sleep.sitting .leg-back1,
+.hh-sleep.sitting .leg-back2 {
+    animation: none !important;
+    transform: rotate(-15deg) translateY(4px);
+    transform-origin: center top;
+}
+
+.hh-sleep.sitting .leg-front1,
+.hh-sleep.sitting .leg-front2 {
+    animation: none !important;
+    transform: rotate(30deg) translateY(6px);
+    transform-origin: center top;
+}
+
+.hh-sleep.sitting.scratching .leg-back2 {
+    animation: scratchLeg 0.15s infinite ease-in-out !important;
+}
+
+/* ============================================================
+   7. ГРЫЗНЯ ВИДЖЕТА (ТРЯСКА МОРДОЧКИ)
+   ============================================================ */
+
+@keyframes gnawSnout {
+    0%, 100% { transform: rotate(0deg); }
+    25% { transform: rotate(-4deg); }
+    75% { transform: rotate(4deg); }
+}
+
+.hh-sleep.gnawing .bob {
+    animation: gnawSnout 0.15s infinite ease-in-out !important;
+    transform-origin: 80px 50px; 
+}
+
+/* ============================================================
+   8. ВИСЯЩИЙ ЕЖИК (НА ЗУБАХ НА НИЖНЕМ УГЛУ)
+   ============================================================ */
+
+@keyframes swingHang {
+    0%, 100% { transform: rotate(-70deg); }
+    50% { transform: rotate(-110deg); }
+}
+
+.hh-sleep.hanging .whole {
+    transform-origin: 73px 60px;
+    animation: swingHang 1.5s infinite ease-in-out !important;
+}
+
+.hh-sleep.hanging .leg {
+    animation: sleepLegSwing 1s infinite ease-in-out !important;
+}
+
+/* ============================================================
+   9. КОЛОНКА КАЛЕНДАРЯ — ПОДСВЕТКА
+   ============================================================ */
+
+.calendar-grid .day-col.sleep-active {
+    border-color: var(--accent);
+    background-color: var(--accent-soft);
+    transition: border-color 0.3s ease, background-color 0.3s ease, box-shadow 0.3s ease;
+    box-shadow: 0 0 0 4px var(--accent-soft);
+}
+
+/* ============================================================
+   10. ВИДЖЕТ — ГРЫЗНЯ
+   ============================================================ */
+
+.widget-card.is-gnawed {
+    will-change: transform, opacity, box-shadow;
+    z-index: 1;
+}
+
+/* ============================================================
+   11. ИСКРЫ, ЗЛЫЕ СТИКЕРЫ И ФЕЙКОВЫЙ КУРСОР
+   ============================================================ */
+
+@keyframes sleepSparkFly {
+    0% { transform: translate(0, 0) scale(0.4); opacity: 1; }
+    100% { transform: translate(var(--dx, 10px), var(--dy, -22px)) scale(1.4); opacity: 0; }
+}
+
+.sleep-spark {
+    position: absolute;
+    font-size: 16px;
+    color: #f59e0b;
+    font-weight: 700;
+    pointer-events: none;
+    animation: sleepSparkFly 0.7s ease-out forwards;
+    text-shadow: 0 0 5px rgba(245, 158, 11, 0.5);
+}
+
+@keyframes floatUpFade {
+    0% { transform: translateY(0) scale(0.5); opacity: 0; }
+    20% { transform: translateY(-10px) scale(1.2); opacity: 1; }
+    100% { transform: translateY(-30px) scale(1); opacity: 0; }
+}
+
+.angry-sticker {
+    position: absolute;
+    font-size: 28px;
+    pointer-events: none;
+    animation: floatUpFade 1.5s ease-out forwards;
+    z-index: 100;
+}
+
+.fake-cursor {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 24px;
+    height: 24px;
+    pointer-events: none;
+    z-index: 2147483647;
+    transition: opacity 0.3s ease;
+    transform-origin: top left;
+}
+
+/* ============================================================
+   12. REDUCED MOTION
+   ============================================================ */
+
+@media (prefers-reduced-motion: reduce) {
+    .hh-sleep .leg,
+    .hh-sleep .bob,
+    .hh-sleep .ear,
+    .hh-sleep .prop {
+        animation-duration: 0.25s !important;
+        animation-iteration-count: infinite !important;
+    }
+    .sleep-spark,
+    .angry-sticker {
+        animation-duration: 0.7s !important;
+        animation-iteration-count: 1 !important;
+    }
+}
+
+/* ============================================================
+   13. ПРЫЖОК ПО КОЛОНКАМ КАЛЕНДАРЯ
+   ------------------------------------------------------------
+   doCalendarJump в sleep-mode.js навешивает .calendar-jumping
+   на .hh-sleep прямо перед каждым hopTo().
+   Внешний контейнер двигается по дуге через translate3d.
+   Внутренние лапки анимируются keyframe legPushOff — они
+   сгибаются для приседа, выпрямляются для толчка, поджимаются
+   в воздухе и пружинят при посадке. Сам ёжик (тело) не
+   деформируется.
+   ============================================================ */
+
+@keyframes legPushOff {
+    0%   { transform: rotate(0deg)   scaleY(1); }
+    15%  { transform: rotate(-12deg) scaleY(0.6); }   /* присед */
+    30%  { transform: rotate(12deg)  scaleY(1.4); }   /* толчок */
+    60%  { transform: rotate(-15deg) scaleY(0.7); }   /* подгиб в воздухе */
+    85%  { transform: rotate(0deg)   scaleY(1.05); }  /* приземление */
+    100% { transform: rotate(0deg)   scaleY(1); }
+}
+
+@keyframes calendarHop {
+    0%   { transform: translateY(2px)  scaleX(1.12) scaleY(0.84) rotate(0deg); }
+    18%  { transform: translateY(-4px) scaleX(0.92) scaleY(1.14) rotate(-14deg); }
+    48%  { transform: translateY(-2px) scaleX(1.02) scaleY(0.98) rotate(2deg); }
+    76%  { transform: translateY(0px)  scaleX(0.94) scaleY(1.08) rotate(12deg); }
+    88%  { transform: translateY(4px)  scaleX(1.14) scaleY(0.82) rotate(-2deg); }
+    100% { transform: translateY(0px)  scaleX(1)    scaleY(1)    rotate(0deg); }
+}
+
+.hh-sleep.calendar-jumping .leg {
+    animation: legPushOff 0.65s cubic-bezier(0.4, 0, 0.2, 1) !important;
+}
+
+.hh-sleep.calendar-jumping .hh-normal-wrap {
+    transform-origin: center 78%;
+    animation: calendarHop 0.65s cubic-bezier(0.35, 0, 0.25, 1) forwards !important;
+}
+
+.hh-sleep.calendar-jumping.is-final-hop .leg,
+.hh-sleep.calendar-jumping.is-final-hop .hh-normal-wrap {
+    animation-duration: 0.5s !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .hh-sleep.calendar-jumping .leg,
+    .hh-sleep.calendar-jumping .hh-normal-wrap {
+        animation: none !important;
+    }
+    .hh-sleep.curled-sleeping .whole,
+    .hh-zzz,
+    .hh-firefly,
+    .hh-firefly-halo,
+    .hh-firefly-core,
+    .hh-firefly-wing,
+    .hh-firefly-dust,
+    .hh-sleep.conga-dancing .hh-body,
+    .hh-sleep.bumping .hh-body,
+    .hh-sleep.sitting.catching-breath .bob,
+    .hh-sleep.rolling-down .hh-ball-wrap svg,
+    .hh-greet-bubble {
+        animation: none !important;
+    }
+}
+
+/* ============================================================
+   14. ГЛАЗКИ, ТИХИЙ СОН (Zzz), ПОДУШКА, ЗОНТИК, СВЕТЛЯЧОК, КОНГА
+   ============================================================ */
+
+.hh-sleep .eye-open {
+    transition: opacity 0.12s ease;
+}
+
+.hh-sleep .eye-closed {
+    opacity: 0;
+    transition: opacity 0.12s ease;
+}
+
+.hh-sleep.curled-sleeping .eye-open,
+.hh-sleep.blinking .eye-open {
+    opacity: 0;
+}
+
+.hh-sleep.curled-sleeping .eye-closed,
+.hh-sleep.blinking .eye-closed {
+    opacity: 1;
+}
+
+@keyframes sleepCurledBreathe {
+    0%, 100% { transform: translateY(11px) scaleX(0.92) scaleY(0.84); }
+    50%      { transform: translateY(10px) scaleX(0.95) scaleY(0.87); }
+}
+
+.hh-sleep.curled-sleeping .leg {
+    animation: none !important;
+    opacity: 0;
+    transform: scaleY(0.25) !important;
+}
+
+.hh-sleep.curled-sleeping .whole {
+    transform-origin: 50px 72px;
+    animation: sleepCurledBreathe 2.4s ease-in-out infinite !important;
+}
+
+.hh-sleep.curled-sleeping .bob,
+.hh-sleep.curled-sleeping .ear,
+.hh-sleep.curled-sleeping .prop {
+    animation: none !important;
+}
+
+@keyframes sleepZzzFloat {
+    0%   { opacity: 0; transform: translate(0, 4px) scale(0.6) rotate(-8deg); }
+    25%  { opacity: 0.88; transform: translate(5px, -8px) scale(0.95) rotate(4deg); }
+    100% { opacity: 0; transform: translate(14px, -32px) scale(1.15) rotate(-4deg); }
+}
+
+.hh-zzz-wrap {
+    position: absolute;
+    left: 62%;
+    top: -6px;
+    width: 34px;
+    height: 36px;
+    pointer-events: none;
+    z-index: 7;
+}
+
+.hh-zzz {
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    font-weight: 800;
+    font-size: 13px;
+    line-height: 1;
+    color: var(--accent, #6366f1);
+    opacity: 0;
+    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.22);
+    animation: sleepZzzFloat 2.1s ease-out infinite;
+}
+
+.hh-zzz.z2 { font-size: 11px; left: 8px; animation-delay: 0.7s; }
+.hh-zzz.z3 { font-size: 15px; left: 15px; animation-delay: 1.4s; }
+
+.hh-pillow {
+    position: absolute;
+    left: 52%;
+    bottom: 0;
+    width: 46%;
+    height: 28%;
+    pointer-events: none;
+    z-index: -1;
+    filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.16));
+    animation: hhWeatherPop 0.35s ease-out both;
+}
+
+.hh-umbrella {
+    position: absolute;
+    left: 24%;
+    top: -34%;
+    width: 58%;
+    height: 58%;
+    pointer-events: none;
+    z-index: 5;
+    filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.22));
+    animation: hhWeatherPop 0.3s ease-out both;
+}
+
+@keyframes fireflyPulse {
+    0%, 100% { transform: scale(1);    opacity: 0.95; }
+    18%      { transform: scale(1.25); opacity: 1; }
+    35%      { transform: scale(0.78); opacity: 0.48; }
+    52%      { transform: scale(1.18); opacity: 1; }
+    72%      { transform: scale(0.86); opacity: 0.62; }
+    86%      { transform: scale(1.32); opacity: 1; }
+}
+
+@keyframes fireflyWingL {
+    0%, 100% { transform: rotate(-28deg) scaleY(1); }
+    50%      { transform: rotate(22deg) scaleY(0.65); }
+}
+
+@keyframes fireflyWingR {
+    0%, 100% { transform: rotate(28deg) scaleY(1); }
+    50%      { transform: rotate(-22deg) scaleY(0.65); }
+}
+
+@keyframes fireflyDustFade {
+    0%   { opacity: 0.85; transform: translate(0, 0) scale(1); }
+    100% { opacity: 0; transform: translate(var(--dx, -6px), var(--dy, 10px)) scale(0.2); }
+}
+
+.hh-firefly {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 16px;
+    height: 16px;
+    margin-left: -8px;
+    margin-top: -8px;
+    pointer-events: none;
+    will-change: transform;
+    z-index: 6;
+}
+
+.hh-firefly-halo {
+    position: absolute;
+    inset: -6px;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(254, 240, 138, 0.72) 0%, rgba(190, 242, 100, 0.32) 45%, rgba(163, 230, 53, 0) 75%);
+    animation: fireflyPulse 1.85s ease-in-out infinite;
+}
+
+.hh-firefly-core {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 7px;
+    height: 7px;
+    margin-left: -3.5px;
+    margin-top: -3.5px;
+    border-radius: 50%;
+    background: radial-gradient(circle, #ffffff 0%, #fef08a 45%, #eab308 100%);
+    box-shadow: 0 0 8px 3px rgba(253, 224, 71, 0.85), 0 0 18px 6px rgba(163, 230, 53, 0.45);
+    animation: fireflyPulse 1.85s ease-in-out infinite;
+}
+
+.hh-firefly-wing {
+    position: absolute;
+    top: 1px;
+    width: 6px;
+    height: 4px;
+    border-radius: 50% 50% 35% 35%;
+    background: rgba(255, 255, 255, 0.78);
+    box-shadow: 0 0 3px rgba(255, 255, 255, 0.5);
+}
+
+.hh-firefly-wing.w-l {
+    left: 2px;
+    transform-origin: right center;
+    animation: fireflyWingL 0.11s ease-in-out infinite;
+}
+
+.hh-firefly-wing.w-r {
+    right: 2px;
+    transform-origin: left center;
+    animation: fireflyWingR 0.11s ease-in-out infinite;
+}
+
+.hh-firefly-dust {
+    position: absolute;
+    width: 4px;
+    height: 4px;
+    border-radius: 50%;
+    pointer-events: none;
+    background: #fef08a;
+    box-shadow: 0 0 6px 2px rgba(253, 224, 71, 0.7);
+    animation: fireflyDustFade 0.65s ease-out forwards;
+}
+
+.hh-firefly-glow-canvas {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100vw;
+    height: 100vh;
+    pointer-events: none;
+    z-index: 1055;
+}
+
+.hh-firefly-glow-canvas-header {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100vw;
+    height: 100vh;
+    pointer-events: none;
+    z-index: 1061;
+}
+
+/* ============================================================
+   15. СТОЛКНОВЕНИЕ, ПЕРЕДЫШКА И КАЧЕНИЕ КЛУБОЧКОМ ВНИЗ
+   ============================================================ */
+
+@keyframes hhBumpRecoil {
+    0%   { transform: rotate(0deg) scaleX(1) scaleY(1); }
+    25%  { transform: rotate(-13deg) scaleX(0.86) scaleY(1.12); }
+    60%  { transform: rotate(7deg) scaleX(1.06) scaleY(0.95); }
+    100% { transform: rotate(0deg) scaleX(1) scaleY(1); }
+}
+
+.hh-sleep.bumping .hh-body {
+    transform-origin: center 75%;
+    animation: hhBumpRecoil 0.34s cubic-bezier(0.25, 0.9, 0.35, 1) forwards;
+}
+
+@keyframes hhCatchBreath {
+    0%, 100% { transform: translateY(8px) scaleX(1) scaleY(0.90); }
+    45%      { transform: translateY(5.5px) scaleX(1.05) scaleY(0.96); }
+}
+
+.hh-sleep.sitting.catching-breath .bob {
+    animation: hhCatchBreath 0.52s ease-in-out infinite !important;
+    transform-origin: 50px 78px;
+}
+
+.hh-ball-wrap {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    transform: scale(0.72);
+    pointer-events: none;
+    transition: opacity 0.16s ease, transform 0.18s ease;
+}
+
+.hh-ball-wrap svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+    transform-origin: 50% 54%;
+}
+
+@keyframes hhBallSpin {
+    from { transform: rotate(0deg); }
+    to   { transform: rotate(360deg); }
+}
+
+.hh-sleep.rolling-down .hh-normal-wrap {
+    opacity: 0;
+    transform: scale(0.76);
+}
+
+.hh-sleep.rolling-down .hh-ball-wrap {
+    opacity: 1;
+    transform: scale(1);
+}
+
+.hh-sleep.rolling-down .hh-ball-wrap svg {
+    animation: hhBallSpin 0.42s linear infinite;
+}
+
+@keyframes greetPopFloat {
+    0%   { opacity: 0; transform: translate(-50%, 6px) scale(0.4); }
+    25%  { opacity: 1; transform: translate(-50%, -4px) scale(1.15); }
+    75%  { opacity: 1; transform: translate(-50%, -10px) scale(1); }
+    100% { opacity: 0; transform: translate(-50%, -20px) scale(0.85); }
+}
+
+.hh-greet-bubble {
+    position: absolute;
+    left: 50%;
+    bottom: 102%;
+    font-size: 18px;
+    line-height: 1;
+    pointer-events: none;
+    filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.2));
+    animation: greetPopFloat 1.6s ease-out forwards;
+    z-index: 8;
+}
+
+@keyframes congaStep {
+    0%, 100% { transform: translateY(0) rotate(-3deg); }
+    50%      { transform: translateY(-6px) rotate(4deg); }
+}
+
+.hh-sleep.conga-dancing .hh-body {
+    animation: congaStep 0.42s ease-in-out infinite;
+    transform-origin: center bottom;
+}
+
+.table-slot-cell.sleep-conga-slot,
+.day-col.sleep-conga-slot {
+    background-color: var(--accent-soft, rgba(99, 102, 241, 0.12)) !important;
+    transition: background-color 0.25s ease !important;
+}
+
+/* ============================================================
+   16. РАСШИРЕННОЕ ВЗАИМОДЕЙСТВИЕ С ВИДЖЕТОМ ПОГОДЫ
+   ============================================================ */
+
+.hh-weather-temp {
+    position: absolute;
+    left: 50%;
+    top: 56px;
+    transform: translateX(-50%);
+    padding: 1px 7px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 800;
+    line-height: 1.3;
+    color: #0f172a;
+    background: rgba(255, 255, 255, 0.9);
+    border: 1px solid rgba(15, 23, 42, 0.12);
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.14);
+    white-space: nowrap;
+    animation: hhWeatherPop 0.35s 0.08s ease-out both;
+}
+
+@keyframes hhWeatherCardPulse {
+    0%, 100% { transform: scale(1); }
+    40%      { transform: scale(1.015); }
+}
+
+.widget-card.hh-weather-card-react {
+    animation: hhWeatherCardPulse 0.75s ease-out;
+    transition: box-shadow 0.35s ease, border-color 0.35s ease !important;
+}
+
+.widget-card.hh-weather-sun-glow {
+    border-color: rgba(245, 158, 11, 0.7) !important;
+    box-shadow: 0 0 18px rgba(251, 191, 36, 0.35) !important;
+}
+
+.widget-card.hh-weather-frost {
+    border-color: rgba(96, 165, 250, 0.75) !important;
+    box-shadow: 0 0 18px rgba(147, 197, 253, 0.42) !important;
+}
+
+.widget-card.hh-weather-rain-tint {
+    border-color: rgba(56, 189, 248, 0.65) !important;
+    box-shadow: 0 0 16px rgba(56, 189, 248, 0.3) !important;
+}
+
+@keyframes hhUmbrellaSway {
+    0%, 100% { transform: rotate(-6deg); }
+    50%      { transform: rotate(7deg); }
+}
+
+.hh-umbrella.hh-umbrella-sway {
+    transform-origin: center bottom;
+    animation: hhUmbrellaSway 1.1s ease-in-out infinite;
+}
+
+@keyframes hhRainSplash {
+    0%   { opacity: 0; transform: scale(0.3); }
+    40%  { opacity: 0.9; transform: scale(1); }
+    100% { opacity: 0; transform: scale(1.45); }
+}
+
+.hh-rain-splash {
+    position: absolute;
+    bottom: 2px;
+    width: 10px;
+    height: 4px;
+    border-radius: 50%;
+    border: 1.5px solid rgba(125, 211, 252, 0.9);
+    opacity: 0;
+    animation: hhRainSplash 0.75s ease-out infinite;
+}
+
+@keyframes hhWindSweep {
+    0%   { opacity: 0; transform: translateX(-26px); }
+    30%  { opacity: 0.85; }
+    100% { opacity: 0; transform: translateX(42px); }
+}
+
+.hh-wind-line {
+    position: absolute;
+    left: 20px;
+    height: 2px;
+    border-radius: 999px;
+    background: linear-gradient(90deg, rgba(148, 163, 184, 0), rgba(148, 163, 184, 0.85), rgba(148, 163, 184, 0));
+    opacity: 0;
+    animation: hhWindSweep 1.35s ease-in-out infinite;
+}
+
+@keyframes hhWindSway {
+    0%, 100% { transform: rotate(0deg); }
+    40%      { transform: rotate(4deg) translateX(2px); }
+    70%      { transform: rotate(-2deg) translateX(-1px); }
+}
+
+.hh-sleep.hh-wind-sway .hh-body {
+    transform-origin: center bottom;
+    animation: hhWindSway 1.2s ease-in-out infinite;
+}
+
+@keyframes hhGlassesDrop {
+    0%   { opacity: 0; transform: translateY(-10px) scale(0.85); }
+    65%  { opacity: 1; transform: translateY(1px) scale(1.04); }
+    100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.hh-sunglasses {
+    position: absolute;
+    left: 58%;
+    top: 56%;
+    width: 24%;
+    height: 18%;
+    pointer-events: none;
+    z-index: 6;
+    animation: hhGlassesDrop 0.35s cubic-bezier(0.2, 0.9, 0.3, 1.3) both;
+}
+
+/* ============================================================
+   16. ВЗАИМОДЕЙСТВИЕ С «ТЕМП СДАЧИ ЛАБ» И ТЕТРИС В МИНИ-КАЛЕНДАРЕ
+   ============================================================ */
+
+@keyframes hhPacingBoop {
+    0%, 100% { transform: scale(1) translateY(0); }
+    40%      { transform: scale(1.18, 0.86) translateY(2px); }
+    72%      { transform: scale(0.95, 1.08) translateY(-5px); }
+}
+
+.hh-sleep.hh-pacing-boop .hh-body {
+    animation: hhPacingBoop 0.36s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.widget-card.hh-pacing-pulse {
+    transition: box-shadow 0.25s ease, border-color 0.25s ease !important;
+    border-color: var(--accent, #3b82f6) !important;
+    box-shadow: 0 0 14px rgba(59, 130, 246, 0.28) !important;
+}
+
+.mini-cal-grid.hh-tetris-active {
+    position: relative;
+    overflow: hidden;
+}
+
+.mini-cal-grid.hh-tetris-active > .mini-cal-day:not(.mini-cal-empty) {
+    opacity: 0.2;
+    transition: opacity 0.25s ease;
+}
+
+.hh-tetris-overlay {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 4;
+    overflow: hidden;
+    border-radius: 8px;
+}
+
+.hh-tetris-block {
+    position: absolute;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.68rem;
+    font-weight: 800;
+    line-height: 1;
+    color: #ffffff;
+    background: var(--accent, #3b82f6);
+    border-radius: 5px;
+    box-shadow:
+        inset 0 2px 0 rgba(255, 255, 255, 0.34),
+        inset 0 -2px 0 rgba(0, 0, 0, 0.22),
+        0 2px 6px color-mix(in srgb, var(--accent, #3b82f6) 38%, transparent);
+    transition: left 0.14s steps(2, end), top 0.14s steps(2, end), transform 0.16s ease, opacity 0.22s ease;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.32);
+    box-sizing: border-box;
+    border: 1px solid color-mix(in srgb, var(--accent, #3b82f6) 50%, #ffffff);
+}
+
+.hh-tetris-block.tone-1 {
+    background: var(--accent, #3b82f6);
+}
+.hh-tetris-block.tone-2 {
+    background: var(--accent-hover, var(--accent, #2563eb));
+}
+.hh-tetris-block.tone-3 {
+    background: color-mix(in srgb, var(--accent, #3b82f6) 80%, #ffffff);
+}
+.hh-tetris-block.tone-4 {
+    background: color-mix(in srgb, var(--accent, #3b82f6) 78%, #0f172a);
+}
+
+@keyframes hhTetrisRowFlash {
+    0%   { filter: brightness(1); transform: scale(1); }
+    35%  { filter: brightness(1.85); transform: scale(1.09); background: color-mix(in srgb, var(--accent, #3b82f6) 35%, #ffffff) !important; color: var(--text-primary, #0f172a) !important; }
+    100% { filter: brightness(1.3); transform: scale(0.2); opacity: 0; }
+}
+
+.hh-tetris-block.hh-tetris-flash {
+    animation: hhTetrisRowFlash 0.42s ease-out forwards;
+}
+
+@keyframes hhTetrisBubbleBob {
+    0%, 100% { transform: translateX(-50%) translateY(0) scale(1); }
+    50%      { transform: translateX(-50%) translateY(-5px) scale(1.08); }
+}
+
+.hh-tetris-bubble {
+    position: absolute;
+    left: 50%;
+    bottom: calc(100% + 4px);
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: var(--bg-surface, rgba(15, 23, 42, 0.9));
+    color: var(--accent, #3b82f6);
+    font-size: 13px;
+    font-weight: 700;
+    line-height: 1.25;
+    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.22);
+    border: 1px solid color-mix(in srgb, var(--accent, #3b82f6) 55%, transparent);
+    pointer-events: none;
+    white-space: nowrap;
+    z-index: 8;
+    animation: hhTetrisBubbleBob 0.9s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .widget-card.hh-weather-card-react,
+    .hh-umbrella.hh-umbrella-sway,
+    .hh-rain-splash,
+    .hh-wind-line,
+    .hh-sleep.hh-wind-sway .hh-body,
+    .hh-sunglasses,
+    .hh-sleep.hh-pacing-boop .hh-body,
+    .hh-tetris-bubble,
+    .hh-tetris-block.hh-tetris-flash {
+        animation: none !important;
+    }
+}

@@ -1,0 +1,53 @@
+# Личные данные, БД, кэши, куки Moodle, пароли и логи
+data/
+planner.db
+planner.db-wal
+planner.db-shm
+*.db
+*.db-wal
+*.db-shm
+moodle_cookies.json
+.moodle_creds
+moodle_stats_cache.json
+custom_groups.json
+.sync_times.json
+.shortcut_asked
+teachers.json
+schedules/
+teacher_schedules/
+moodle_errors.log*
+*.log
+
+# Секреты и локальное окружение
+.env
+.env.*
+*.pem
+*.key
+
+# Собранные бинарники и временные файлы сборки
+*.exe
+*.bak
+*.new
+build/
+dist/
+.tmp/
+portable/
+
+# Временные тестовые директории
+.ezh-config-test/
+.ezh-shell-test/
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+.pytest_cache/
+
+# IDE и ОС
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini
