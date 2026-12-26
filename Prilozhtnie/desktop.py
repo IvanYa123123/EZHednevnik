@@ -558,6 +558,31 @@ class _WindowApi:
     def is_fullscreen(self):
         return bool(self._fullscreen)
 
+    def pick_folder(self, initial_dir=""):
+        if self._window is None:
+            return ""
+        try:
+            import webview
+            dialog_type = (
+                webview.FileDialog.FOLDER
+                if hasattr(webview, "FileDialog") and hasattr(webview.FileDialog, "FOLDER")
+                else getattr(webview, "FOLDER_DIALOG", 20)
+            )
+            start = str(initial_dir or "").strip()
+            if not start or not os.path.isdir(start):
+                home = os.environ.get("USERPROFILE") or os.path.expanduser("~")
+                dl = os.path.join(home, "Downloads")
+                start = dl if os.path.isdir(dl) else home
+            result = self._window.create_file_dialog(dialog_type, directory=start)
+            if not result:
+                return ""
+            if isinstance(result, (list, tuple)):
+                return str(result[0] or "")
+            return str(result)
+        except Exception as e:
+            _log(f"не удалось открыть диалог выбора папки: {e}")
+            return ""
+
     def toggle_fullscreen(self):
         if self._window is None:
             return False
@@ -1324,6 +1349,11 @@ def run_desktop(app, port, icon_path=None, storage_path=None,
                     return True
                 finally:
                     host.request_exit()
+                    try:
+                        import moodle_pro as _moodle_pro
+                        _moodle_pro.stop_auto_attendance_worker()
+                    except Exception:
+                        pass
                     if updater_module is not None:
                         try:
                             updater_module.stop_background_checker()
@@ -1412,6 +1442,11 @@ def run_desktop(app, port, icon_path=None, storage_path=None,
                 "Установите Microsoft Edge WebView2 Runtime и запустите приложение снова.",
             )
         finally:
+            try:
+                import moodle_pro as _moodle_pro
+                _moodle_pro.stop_auto_attendance_worker()
+            except Exception:
+                pass
             if updater_module is not None:
                 try:
                     updater_module.stop_background_checker()

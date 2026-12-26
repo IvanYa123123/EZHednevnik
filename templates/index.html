@@ -636,7 +636,7 @@
                         <span class="widget-drag-handle" title="Перетащить">⋮⋮</span>
                         <h6 class="widget-title">Посещаемость</h6>
                         <div class="widget-header-actions">
-                            <label class="auto-attendance-switch" title="Автоматически ставить «Присутствовал» в первые 15 минут пары. После закрытия приложения выключается.">
+                            <label class="auto-attendance-switch" title="Автоматически ставить «Присутствовал» в первые 15 минут пары (работает в фоне и в трее). После полного выхода выключается.">
                                 <input class="form-check-input" type="checkbox" id="autoAttendanceToggle" onchange="toggleAutoAttendance(this.checked)">
                                 <span>Авто</span>
                             </label>
@@ -1679,6 +1679,66 @@
       </div>
       <div class="modal-footer py-1 border-0">
         <button type="button" class="btn btn-primary btn-sm" onclick="saveMoodleSetup()">Сохранить настройки</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Модалка скачивания методичек и материалов курса (Еж Про) -->
+<div class="modal fade" id="moodleMaterialsModal" tabindex="-1">
+  <div class="modal-dialog modal-lg modal-dialog-scrollable">
+    <div class="modal-content border-0 shadow">
+      <div class="modal-header py-2 bg-body-tertiary">
+        <h6 class="modal-title fw-bold mb-0">📥 Методички: <span id="materialsCourseTitle"></span></h6>
+        <div class="d-flex align-items-center gap-2 ms-auto">
+          <button type="button" class="btn btn-sm btn-outline-secondary" id="materialsRescanBtn" onclick="rescanCourseMaterials()" title="Пересканировать курс">↻</button>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+      </div>
+      <div class="modal-body">
+        <div class="materials-folder-row mb-3">
+          <label class="form-label small fw-bold mb-1" for="materialsTargetDir">Папка для сохранения</label>
+          <div class="input-group input-group-sm">
+            <input type="text" class="form-control" id="materialsTargetDir" placeholder="Путь к папке на ПК">
+            <button type="button" class="btn btn-outline-secondary fw-bold" id="materialsPickFolderBtn" onclick="pickMaterialsFolder()">📁 Выбрать</button>
+          </div>
+          <div class="form-text">Файлы сохранятся в подпапку с названием предмета и разделами курса.</div>
+        </div>
+
+        <div id="materialsScanState" class="text-center py-4 text-muted small" style="display:none;">
+          <div class="spinner-border spinner-border-sm text-primary me-2" role="status"></div>
+          <span id="materialsScanText">Сканирую файлы, папки и вложения заданий...</span>
+        </div>
+
+        <div id="materialsError" class="alert alert-danger py-2 small mb-2" style="display:none;"></div>
+
+        <div id="materialsListWrap" style="display:none;">
+          <div class="d-flex align-items-center justify-content-between gap-2 mb-2 flex-wrap">
+            <div class="d-flex gap-2">
+              <button type="button" class="btn btn-sm btn-outline-primary" onclick="toggleAllMaterials(true)">Выбрать все</button>
+              <button type="button" class="btn btn-sm btn-outline-secondary" onclick="toggleAllMaterials(false)">Снять все</button>
+            </div>
+            <span class="small text-muted fw-bold" id="materialsSelectedCount">Выбрано: 0 из 0</span>
+          </div>
+          <div id="materialsListContainer" class="materials-list"></div>
+        </div>
+
+        <div id="materialsProgressWrap" class="mt-3" style="display:none;">
+          <div class="d-flex justify-content-between small mb-1 gap-2">
+            <span id="materialsProgressLabel" class="text-truncate">Подготовка...</span>
+            <span id="materialsProgressCount" class="fw-bold text-nowrap">0 / 0</span>
+          </div>
+          <div class="progress" style="height: 8px;">
+            <div class="progress-bar progress-bar-striped progress-bar-animated" id="materialsProgressBar" style="width: 0%;"></div>
+          </div>
+          <div id="materialsResultSummary" class="small mt-2" style="display:none;"></div>
+        </div>
+      </div>
+      <div class="modal-footer py-2">
+        <button type="button" class="btn btn-sm btn-outline-success me-auto fw-bold" id="materialsOpenFolderBtn" onclick="openMaterialsOutputFolder()" style="display:none;">📂 Открыть папку</button>
+        <button type="button" class="btn btn-sm btn-outline-danger" id="materialsCancelBtn" onclick="cancelMaterialsDownload()" style="display:none;">Отмена</button>
+        <button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">Закрыть</button>
+        <button type="button" class="btn btn-sm btn-primary fw-bold" id="materialsDownloadBtn" onclick="startMaterialsDownload()" disabled>⬇ Скачать выбранные</button>
       </div>
     </div>
   </div>

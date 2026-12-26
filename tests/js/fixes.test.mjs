@@ -3095,3 +3095,48 @@ test('teacher mode keeps settingsToggleWidgetLabs hidden even when setProMode(fa
     const fixesCss = fs.readFileSync(path.join(ROOT, 'static', 'css', 'fixes.css'), 'utf8');
     assert.ok(fixesCss.includes('.role-teacher #label-settingsToggleWidgetLabs'));
 });
+
+test('moodle materials modal renders all checkboxes checked by default and toggles selection', () => {
+    const html = fs.readFileSync(path.join(ROOT, 'templates', 'index.html'), 'utf8');
+    assert.ok(html.includes('id="moodleMaterialsModal"'));
+    assert.ok(html.includes('id="materialsTargetDir"'));
+    assert.ok(html.includes('id="materialsOpenFolderBtn"'));
+
+    const boxes = [];
+    const listContainer = { innerHTML: '' };
+    const listWrap = { style: { display: 'none' } };
+    const countEl = { textContent: '' };
+    const dlBtn = { disabled: true, textContent: '' };
+    const ctx = load('moodle-pro.js', {
+        window: {},
+        document: {
+            getElementById: (id) => {
+                if (id === 'materialsListContainer') return listContainer;
+                if (id === 'materialsListWrap') return listWrap;
+                if (id === 'materialsSelectedCount') return countEl;
+                if (id === 'materialsDownloadBtn') return dlBtn;
+                return null;
+            },
+            querySelectorAll: (sel) => (sel.includes('materials-check') ? boxes : []),
+            addEventListener() {},
+        },
+        escapeHtml: (s) => String(s),
+    });
+
+    ctx._renderMaterialsList([
+        { id: 'm1', name: 'Лекция 1.pdf', section: 'Тема 1', kind: 'resource', ext: 'pdf' },
+        { id: 'm2', name: 'task1.docx', section: 'Тема 1', kind: 'assign', source_title: 'Лаб 1', ext: 'docx' },
+    ]);
+    assert.ok(listContainer.innerHTML.includes('checked'));
+    assert.ok(listContainer.innerHTML.includes('Из задания'));
+    assert.ok(listContainer.innerHTML.includes('PDF'));
+
+    boxes.push({ checked: true }, { checked: true });
+    ctx._updateMaterialsSelectedCount();
+    assert.equal(countEl.textContent, 'Выбрано: 2 из 2');
+    assert.equal(dlBtn.disabled, false);
+
+    ctx.toggleAllMaterials(false);
+    assert.equal(countEl.textContent, 'Выбрано: 0 из 2');
+    assert.equal(dlBtn.disabled, true);
+});

@@ -14,6 +14,7 @@ import tempfile
 import threading
 import time
 from moodle_pro import moodle_bp
+from blueprints.moodle_materials import materials_bp
 
 from flask import Flask, g, request, jsonify, send_from_directory
 
@@ -444,6 +445,7 @@ app.register_blueprint(bp_accounts)
 
 # РЕГИСТРАЦИЯ ЕЖ ПРО (MOODLE)
 app.register_blueprint(moodle_bp)
+app.register_blueprint(materials_bp)
 
 
 # ============================================================

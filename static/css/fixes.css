@@ -3275,6 +3275,11 @@ body.role-student .teacher-setting-row { display: none !important; }
   line-height: 1.4;
   font-weight: 700;
 }
+.moodle-seg-btn-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
 .pro-attendance-row {
   display: flex;
   align-items: center;
@@ -4131,3 +4136,108 @@ body.app-locked > *:not(#appLockOverlay) {
 #headerRoleIndicator:empty {
     display: none;
 }
+
+/* ============================================================
+   СКАЧИВАНИЕ МЕТОДИЧЕК КУРСА (Еж Про)
+   ============================================================ */
+.materials-list {
+    max-height: 360px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 8px;
+    border-radius: 10px;
+    background: var(--bg-surface-alt, #f1f5f9);
+    border: 1px solid var(--border-color, #e2e8f0);
+}
+
+.materials-section {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+}
+
+.materials-section-title {
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: var(--text-secondary, #64748b);
+    padding: 2px 4px;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+}
+
+.materials-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 7px 10px;
+    border-radius: 8px;
+    background: var(--bg-surface, #ffffff);
+    border: 1px solid var(--border-soft, #e2e8f0);
+    cursor: pointer;
+    margin: 0;
+    transition: border-color 0.15s ease;
+}
+
+.materials-row:hover {
+    border-color: var(--accent, #6366f1);
+}
+
+.materials-row-main {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.materials-row-title {
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--text-primary, #0f172a);
+    word-break: break-word;
+}
+
+.materials-item-sub {
+    font-size: 0.73rem;
+    color: var(--text-muted, #64748b);
+}
+
+.materials-row-badges {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    flex: 0 0 auto;
+}
+
+.materials-ext-badge,
+.materials-kind-badge {
+    font-size: 0.68rem;
+    font-weight: 700;
+    padding: 2px 6px;
+    border-radius: 999px;
+    white-space: nowrap;
+}
+
+.materials-ext-badge {
+    background: var(--bg-surface-alt, #e2e8f0);
+    color: var(--text-secondary, #475569);
+    border: 1px solid var(--border-color, #cbd5e1);
+}
+
+.materials-kind-resource,
+.materials-kind-direct {
+    background: color-mix(in srgb, var(--accent, #6366f1) 14%, transparent);
+    color: var(--accent, #6366f1);
+}
+
+.materials-kind-folder {
+    background: color-mix(in srgb, #0ea5e9 16%, transparent);
+    color: #0284c7;
+}
+
+.materials-kind-assign {
+    background: color-mix(in srgb, #f59e0b 16%, transparent);
+    color: #d97706;
+}
+
+[data-bs-theme="dark"] .materials-kind-folder { color: #38bdf8; }
+[data-bs-theme="dark"] .materials-kind-assign { color: #fbbf24; }

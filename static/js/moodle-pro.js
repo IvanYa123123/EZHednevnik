@@ -1112,9 +1112,14 @@ function renderMoodleStats() {
                     <div class="moodle-seg-title" title="${escapeHtml(course.name)}">📚 ${escapeHtml(course.name)}</div>
                     <div class="moodle-seg-actions">
                         <span class="badge ${doneCount === total ? 'bg-success' : 'bg-primary'}">${doneCount} / ${total}</span>
-                        <button type="button" class="btn btn-sm btn-outline-secondary moodle-seg-refresh moodle-site-dependent"
-                                onclick="refreshMoodleCourse('${escapeJsString(String(course.id))}', this)"
-                                title="Обновить только этот предмет">↻</button>
+                        <div class="moodle-seg-btn-row">
+                            <button type="button" class="btn btn-sm btn-outline-primary moodle-seg-refresh moodle-site-dependent"
+                                    onclick="openCourseMaterialsModal('${escapeJsString(String(course.id))}', '${escapeJsString(String(course.name))}')"
+                                    title="Скачать методички и материалы предмета">⬇</button>
+                            <button type="button" class="btn btn-sm btn-outline-secondary moodle-seg-refresh moodle-site-dependent"
+                                    onclick="refreshMoodleCourse('${escapeJsString(String(course.id))}', this)"
+                                    title="Обновить только этот предмет">↻</button>
+                        </div>
                         <button type="button"
                                 class="btn btn-sm ${forcedDone ? 'btn-success' : 'btn-outline-success'} moodle-seg-done-btn"
                                 onclick="toggleCourseAllDone('${escapeJsString(String(course.id))}')"
@@ -1988,12 +1993,50 @@ const autoAttendanceAttempts = new Map();
 const autoAttendanceNotified = new Set();
 const autoAttendanceDone = new Set();
 
-// Браузер может восстановить галочку после перезапуска — принудительно
-// сбрасываем её: автоотметка всегда выключена по умолчанию.
+// Синхронизируем переключатель с фоновым процессом сервера:
+// при закрытии окна в трей автоотметка продолжает работать в фоне,
+// при повторном открытии окна галочка восстанавливается, а после полного выхода — сбрасывается.
+let _autoAttLastEventTs = 0;
+
+function _updateAutoAttendanceTooltip(st) {
+    const cb = document.getElementById('autoAttendanceToggle');
+    const lbl = cb && cb.closest ? cb.closest('label') : null;
+    if (!lbl) return;
+    if (!st || !st.enabled) {
+        lbl.title = 'Автоматически ставить «Присутствовал» в первые 15 минут пары (работает в фоне и в трее). После полного выхода выключается.';
+        return;
+    }
+    const parts = ['Автоотметка активна (спит до следующей пары)'];
+    if (st.next_check_at) {
+        parts.push(`След. проверка: ${st.next_check_at}${st.next_pair_lesson ? ' (' + st.next_pair_lesson + ')' : ''}`);
+    }
+    if (Array.isArray(st.marked_today) && st.marked_today.length) {
+        parts.push(`Отмечено сегодня: ${st.marked_today.length}`);
+    }
+    lbl.title = parts.join(' · ');
+}
+
+async function syncAutoAttendanceConfig() {
+    if (typeof isAppLocked === 'function' && isAppLocked()) return;
+    if (typeof isTeacherRole === 'function' && isTeacherRole()) return;
+    try {
+        const res = await apiGet('/api/moodle/attendance/auto/config');
+        if (!res || typeof res !== 'object') return;
+        autoAttendanceEnabled = Boolean(res.enabled);
+        const cb = document.getElementById('autoAttendanceToggle');
+        if (cb) cb.checked = autoAttendanceEnabled;
+        _updateAutoAttendanceTooltip(res);
+        if (res.last_event && res.last_event.ts && res.last_event.ts > _autoAttLastEventTs) {
+            _autoAttLastEventTs = res.last_event.ts;
+        }
+    } catch (e) { /* ignore */ }
+}
+
 document.addEventListener('DOMContentLoaded', () => {
     autoAttendanceEnabled = false;
     const cb = document.getElementById('autoAttendanceToggle');
     if (cb) cb.checked = false;
+    syncAutoAttendanceConfig();
 });
 
 function _timeToMinutes(value) {
@@ -2007,8 +2050,8 @@ function _timeToMinutes(value) {
 function _autoAttendanceCurrentPair(items, todayStr, nowMinutes) {
     if (!Array.isArray(items) || !todayStr || nowMinutes == null) return null;
     for (const item of items) {
-        if (!item || item.date !== todayStr) continue;
-        const range = String(item.time_range || '').split(' - ');
+        if (!item || item.is_event || item.date !== todayStr) continue;
+        const range = String(item.time_range || '').split(/\s*[-–—]\s*/);
         const start = _timeToMinutes(range[0]);
         if (start == null) continue;
         const end = _timeToMinutes(range[1]);
@@ -2031,6 +2074,9 @@ function _autoAttendanceDisable(message) {
     }
     const cb = document.getElementById('autoAttendanceToggle');
     if (cb) cb.checked = false;
+    try {
+        apiPost('/api/moodle/attendance/auto/config', { enabled: false }).catch(() => {});
+    } catch (e) {}
     if (message && typeof showUpdateNotification === 'function') {
         showUpdateNotification(message);
     }
@@ -2095,21 +2141,36 @@ function _autoAttendanceTick() {
         });
 }
 
-function toggleAutoAttendance(enabled) {
-    autoAttendanceEnabled = !!enabled;
+async function toggleAutoAttendance(enabled) {
+    const on = !!enabled;
+    autoAttendanceEnabled = on;
     if (autoAttendanceTimer) {
         clearInterval(autoAttendanceTimer);
         autoAttendanceTimer = null;
+    }
+    const group = (document.getElementById('groupSelect')?.value || '').trim();
+    const subgroup = (document.getElementById('subgroupSelect')?.value || '0').trim();
+    try {
+        const res = await apiPost('/api/moodle/attendance/auto/config', {
+            enabled: on,
+            group,
+            subgroup,
+        });
+        if (res && typeof res.enabled === 'boolean') {
+            autoAttendanceEnabled = res.enabled;
+            const cb = document.getElementById('autoAttendanceToggle');
+            if (cb) cb.checked = res.enabled;
+        }
+    } catch (e) {
+        console.warn('auto attendance config failed:', e);
     }
     if (!autoAttendanceEnabled) return;
     autoAttendanceAttempts.clear();
     autoAttendanceNotified.clear();
     autoAttendanceDone.clear();
     if (typeof showUpdateNotification === 'function') {
-        showUpdateNotification('⏱ Автоотметка включена: отмечу «Присутствовал» в начале пары');
+        showUpdateNotification('⏱ Автоотметка включена: отмечу «Присутствовал» в начале пары (работает и в трее)');
     }
-    _autoAttendanceTick();
-    autoAttendanceTimer = setInterval(_autoAttendanceTick, 20000);
 }
 
 async function refreshMoodleCourse(courseId, btn, _retriedRenew = false) {
@@ -2342,3 +2403,318 @@ function saveMoodleSetup() {
     renderProWidgets();
     if (typeof showUpdateNotification === 'function') showUpdateNotification('✅ Семестры обновлены');
 }
+
+// ============================================================
+//  СКАЧИВАНИЕ МЕТОДИЧЕК И МАТЕРИАЛОВ КУРСА (Еж Про)
+// ============================================================
+
+const MATERIALS_DIR_KEY = 'ezhMaterialsTargetDir';
+let _materialsCourseId = '';
+let _materialsCourseName = '';
+let _materialsItems = [];
+let _materialsPollTimer = null;
+
+function _materialsKindLabel(kind) {
+    if (kind === 'folder') return { text: 'Папка', cls: 'materials-kind-folder' };
+    if (kind === 'assign') return { text: 'Из задания', cls: 'materials-kind-assign' };
+    if (kind === 'direct') return { text: 'Файл', cls: 'materials-kind-direct' };
+    return { text: 'Файл', cls: 'materials-kind-resource' };
+}
+
+function _updateMaterialsSelectedCount() {
+    const boxes = Array.from(document.querySelectorAll('#materialsListContainer input.materials-check'));
+    const checked = boxes.filter(b => b.checked).length;
+    const countEl = document.getElementById('materialsSelectedCount');
+    if (countEl) countEl.textContent = `Выбрано: ${checked} из ${boxes.length}`;
+    const btn = document.getElementById('materialsDownloadBtn');
+    if (btn) {
+        btn.disabled = checked === 0;
+        btn.textContent = checked > 0 ? `⬇ Скачать выбранные (${checked})` : '⬇ Скачать выбранные';
+    }
+}
+
+function toggleAllMaterials(checked) {
+    document.querySelectorAll('#materialsListContainer input.materials-check').forEach(b => {
+        b.checked = Boolean(checked);
+    });
+    _updateMaterialsSelectedCount();
+}
+
+function _renderMaterialsList(items) {
+    const wrap = document.getElementById('materialsListWrap');
+    const container = document.getElementById('materialsListContainer');
+    if (!wrap || !container) return;
+
+    if (!Array.isArray(items) || !items.length) {
+        container.innerHTML = '<div class="text-center text-muted small py-3">Файлы и методички по этому предмету не найдены.</div>';
+        wrap.style.display = '';
+        _updateMaterialsSelectedCount();
+        return;
+    }
+
+    const bySection = new Map();
+    items.forEach(item => {
+        const sec = item.section || 'Общее';
+        if (!bySection.has(sec)) bySection.set(sec, []);
+        bySection.get(sec).push(item);
+    });
+
+    const parts = [];
+    bySection.forEach((secItems, secName) => {
+        parts.push(`<div class="materials-section">`);
+        parts.push(`<div class="materials-section-title">${escapeHtml(secName)}</div>`);
+        secItems.forEach(item => {
+            const k = _materialsKindLabel(item.kind);
+            const extBadge = item.ext ? `<span class="materials-ext-badge">${escapeHtml(String(item.ext).toUpperCase())}</span>` : '';
+            const srcHint = (item.kind === 'assign' || item.kind === 'folder') && item.source_title
+                ? `<div class="materials-item-sub">${escapeHtml(item.source_title)}</div>`
+                : '';
+            parts.push(`
+                <label class="materials-row">
+                    <input type="checkbox" class="form-check-input mt-0 materials-check" value="${escapeHtml(String(item.id))}" checked onchange="_updateMaterialsSelectedCount()">
+                    <div class="materials-row-main">
+                        <div class="materials-row-title">${escapeHtml(item.name || 'Файл')}</div>
+                        ${srcHint}
+                    </div>
+                    <div class="materials-row-badges">
+                        ${extBadge}
+                        <span class="materials-kind-badge ${k.cls}">${k.text}</span>
+                    </div>
+                </label>
+            `);
+        });
+        parts.push(`</div>`);
+    });
+
+    container.innerHTML = parts.join('');
+    wrap.style.display = '';
+    _updateMaterialsSelectedCount();
+}
+
+function _stopMaterialsPoll() {
+    if (_materialsPollTimer !== null) {
+        clearInterval(_materialsPollTimer);
+        _materialsPollTimer = null;
+    }
+}
+
+async function _loadMaterialsDefaultDir() {
+    const input = document.getElementById('materialsTargetDir');
+    if (!input) return;
+    let saved = '';
+    try { saved = localStorage.getItem(MATERIALS_DIR_KEY) || ''; } catch (e) {}
+    if (saved) {
+        input.value = saved;
+        return;
+    }
+    try {
+        const res = await apiGet('/api/moodle/materials/default_dir');
+        if (res && res.dir) input.value = res.dir;
+    } catch (e) { /* ignore */ }
+}
+
+async function openCourseMaterialsModal(courseId, courseName) {
+    _materialsCourseId = String(courseId || '').trim();
+    _materialsCourseName = String(courseName || 'Предмет').trim();
+    _materialsItems = [];
+    _stopMaterialsPoll();
+
+    const titleEl = document.getElementById('materialsCourseTitle');
+    if (titleEl) titleEl.textContent = _materialsCourseName;
+
+    const errEl = document.getElementById('materialsError');
+    if (errEl) { errEl.style.display = 'none'; errEl.textContent = ''; }
+    const progWrap = document.getElementById('materialsProgressWrap');
+    if (progWrap) progWrap.style.display = 'none';
+    const resSum = document.getElementById('materialsResultSummary');
+    if (resSum) { resSum.style.display = 'none'; resSum.textContent = ''; }
+    const openBtn = document.getElementById('materialsOpenFolderBtn');
+    if (openBtn) openBtn.style.display = 'none';
+    const cancelBtn = document.getElementById('materialsCancelBtn');
+    if (cancelBtn) cancelBtn.style.display = 'none';
+
+    const modalEl = document.getElementById('moodleMaterialsModal');
+    if (modalEl && typeof bootstrap !== 'undefined') {
+        bootstrap.Modal.getOrCreateInstance(modalEl).show();
+    }
+
+    await _loadMaterialsDefaultDir();
+    await _scanMaterials(false);
+}
+
+async function rescanCourseMaterials() {
+    if (!_materialsCourseId) return;
+    await _scanMaterials(true);
+}
+
+async function _scanMaterials(force) {
+    const scanEl = document.getElementById('materialsScanState');
+    const listWrap = document.getElementById('materialsListWrap');
+    const errEl = document.getElementById('materialsError');
+    const rescanBtn = document.getElementById('materialsRescanBtn');
+    const dlBtn = document.getElementById('materialsDownloadBtn');
+
+    if (scanEl) scanEl.style.display = '';
+    if (listWrap) listWrap.style.display = 'none';
+    if (errEl) { errEl.style.display = 'none'; errEl.textContent = ''; }
+    if (rescanBtn) rescanBtn.disabled = true;
+    if (dlBtn) dlBtn.disabled = true;
+
+    try {
+        const res = await apiPost('/api/moodle/materials/scan', {
+            course_id: _materialsCourseId,
+            course_name: _materialsCourseName,
+            force: Boolean(force),
+        });
+        _materialsItems = Array.isArray(res && res.items) ? res.items : [];
+        const dirInput = document.getElementById('materialsTargetDir');
+        if (dirInput && !dirInput.value.trim() && res && res.default_dir) {
+            dirInput.value = res.default_dir;
+        }
+        _renderMaterialsList(_materialsItems);
+    } catch (e) {
+        if (errEl) {
+            errEl.textContent = (e && e.message) ? String(e.message) : 'Не удалось просканировать материалы курса';
+            errEl.style.display = '';
+        }
+    } finally {
+        if (scanEl) scanEl.style.display = 'none';
+        if (rescanBtn) rescanBtn.disabled = false;
+    }
+}
+
+async function pickMaterialsFolder() {
+    const input = document.getElementById('materialsTargetDir');
+    const cur = input ? input.value.trim() : '';
+    try {
+        if (window.pywebview && window.pywebview.api && typeof window.pywebview.api.pick_folder === 'function') {
+            const chosen = await window.pywebview.api.pick_folder(cur);
+            if (chosen && input) {
+                input.value = chosen;
+                try { localStorage.setItem(MATERIALS_DIR_KEY, chosen); } catch (e) {}
+            }
+            return;
+        }
+    } catch (e) { /* fallback below */ }
+    if (typeof showUpdateNotification === 'function') {
+        showUpdateNotification('Укажите путь к папке вручную (системный диалог доступен в приложении)');
+    }
+}
+
+function _renderMaterialsProgress(st) {
+    const progWrap = document.getElementById('materialsProgressWrap');
+    const labelEl = document.getElementById('materialsProgressLabel');
+    const countEl = document.getElementById('materialsProgressCount');
+    const barEl = document.getElementById('materialsProgressBar');
+    const sumEl = document.getElementById('materialsResultSummary');
+    const cancelBtn = document.getElementById('materialsCancelBtn');
+    const openBtn = document.getElementById('materialsOpenFolderBtn');
+    const dlBtn = document.getElementById('materialsDownloadBtn');
+
+    if (progWrap) progWrap.style.display = '';
+    const total = Number(st.total || 0);
+    const done = Number(st.processed || 0);
+    const pct = total > 0 ? Math.min(100, Math.round((done * 100) / total)) : 0;
+    if (countEl) countEl.textContent = `${done} / ${total}`;
+    if (barEl) {
+        barEl.style.width = `${pct}%`;
+        barEl.classList.toggle('progress-bar-animated', st.state === 'running');
+        barEl.classList.toggle('progress-bar-striped', st.state === 'running');
+    }
+
+    if (st.state === 'running') {
+        if (labelEl) labelEl.textContent = st.current_name ? `Скачиваю: ${st.current_name}` : 'Подготовка...';
+        if (cancelBtn) cancelBtn.style.display = '';
+        if (dlBtn) dlBtn.disabled = true;
+        if (sumEl) sumEl.style.display = 'none';
+        return;
+    }
+
+    _stopMaterialsPoll();
+    if (cancelBtn) cancelBtn.style.display = 'none';
+    _updateMaterialsSelectedCount();
+
+    const parts = [`Скачано: ${st.downloaded || 0}`];
+    if (st.skipped) parts.push(`пропущено (уже есть): ${st.skipped}`);
+    if (st.failed) parts.push(`ошибок: ${st.failed}`);
+
+    if (st.state === 'done') {
+        if (labelEl) labelEl.textContent = 'Готово';
+        if (openBtn && st.last_output_dir) openBtn.style.display = '';
+    } else if (st.state === 'cancelled') {
+        if (labelEl) labelEl.textContent = 'Остановлено';
+        if (openBtn && st.last_output_dir && (st.downloaded || st.skipped)) openBtn.style.display = '';
+    } else if (st.state === 'error') {
+        if (labelEl) labelEl.textContent = 'Ошибка загрузки';
+    }
+
+    if (sumEl) {
+        let html = `<div class="${st.failed || st.state === 'error' ? 'text-warning' : 'text-success'} fw-bold">${escapeHtml(parts.join(' · '))}</div>`;
+        if (Array.isArray(st.errors) && st.errors.length) {
+            html += `<div class="text-danger mt-1">${st.errors.slice(0, 5).map(x => `<div>• ${escapeHtml(String(x))}</div>`).join('')}</div>`;
+        }
+        sumEl.innerHTML = html;
+        sumEl.style.display = '';
+    }
+}
+
+async function startMaterialsDownload() {
+    const dirInput = document.getElementById('materialsTargetDir');
+    const errEl = document.getElementById('materialsError');
+    const targetDir = dirInput ? dirInput.value.trim() : '';
+    const itemIds = Array.from(document.querySelectorAll('#materialsListContainer input.materials-check:checked'))
+        .map(b => b.value);
+
+    if (errEl) { errEl.style.display = 'none'; errEl.textContent = ''; }
+    if (!itemIds.length) return;
+    if (!targetDir) {
+        if (errEl) { errEl.textContent = 'Укажите папку для сохранения'; errEl.style.display = ''; }
+        return;
+    }
+    try { localStorage.setItem(MATERIALS_DIR_KEY, targetDir); } catch (e) {}
+
+    try {
+        const res = await apiPost('/api/moodle/materials/download', {
+            course_id: _materialsCourseId,
+            target_dir: targetDir,
+            item_ids: itemIds,
+        });
+        _renderMaterialsProgress(res);
+        _stopMaterialsPoll();
+        _materialsPollTimer = setInterval(async () => {
+            try {
+                const st = await apiGet('/api/moodle/materials/status');
+                _renderMaterialsProgress(st);
+            } catch (e) {
+                _stopMaterialsPoll();
+            }
+        }, 500);
+    } catch (e) {
+        if (errEl) {
+            errEl.textContent = (e && e.message) ? String(e.message) : 'Не удалось начать загрузку';
+            errEl.style.display = '';
+        }
+    }
+}
+
+async function cancelMaterialsDownload() {
+    try { await apiPost('/api/moodle/materials/cancel', {}); } catch (e) {}
+}
+
+async function openMaterialsOutputFolder() {
+    try {
+        await apiPost('/api/moodle/materials/open_folder', {});
+    } catch (e) {
+        const errEl = document.getElementById('materialsError');
+        if (errEl) {
+            errEl.textContent = (e && e.message) ? String(e.message) : 'Не удалось открыть папку';
+            errEl.style.display = '';
+        }
+    }
+}
+
+document.addEventListener('hidden.bs.modal', (ev) => {
+    if (ev && ev.target && ev.target.id === 'moodleMaterialsModal') {
+        _stopMaterialsPoll();
+    }
+});

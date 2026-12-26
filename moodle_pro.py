@@ -768,8 +768,9 @@ def _input_attr(tag, name):
     return unescape(m.group(1)) if m else ''
 
 
-def _parse_attendance_form(html):
+def _parse_attendance_form(html, base_url=None):
     """Достаёт поля формы «Присутствовал/Опоздал/Не был» со страницы attendance.php."""
+    resolve_base = base_url or (MOODLE_URL + '/')
     bs4_cls = _get_bs4()
     if bs4_cls is not None:
         try:
@@ -799,7 +800,7 @@ def _parse_attendance_form(html):
                         break
                 submit = form.find(['input', 'button'], {'type': 'submit'})
                 return {
-                    'action': urljoin(MOODLE_URL + '/', action),
+                    'action': urljoin(resolve_base, action),
                     'sessid': (sessid.get('value') or '') if sessid else '',
                     'sesskey': (sesskey.get('value') or '') if sesskey else '',
                     'status_id': status_id,
@@ -857,7 +858,7 @@ def _parse_attendance_form(html):
     submit = re.search(r'<(?:input|button)\b[^>]*type="submit"[^>]*>',
                        form_html, re.IGNORECASE)
     return {
-        'action': urljoin(MOODLE_URL + '/', action or '/mod/attendance/attendance.php'),
+        'action': urljoin(resolve_base, action or '/mod/attendance/attendance.php'),
         'sessid': _input_attr(sessid.group(0), 'value') if sessid else '',
         'sesskey': _input_attr(sesskey.group(0), 'value') if sesskey else '',
         'status_id': status_id,
@@ -894,7 +895,7 @@ def _mark_attendance(session, attendance_url, enforce_window=False, now=None):
         form_page.encoding = 'utf-8'
         if _is_login_url(form_page.url):
             return {'status': 'auth'}
-        form = _parse_attendance_form(form_page.text)
+        form = _parse_attendance_form(form_page.text, base_url=form_page.url or form_url)
         if not form or not form.get('sessid') or not form.get('status_id'):
             return {'status': 'unavailable'}
         payload = {
@@ -1167,6 +1168,7 @@ def login():
 @moodle_bp.route('/api/moodle/logout', methods=['POST'])
 def logout():
     global _cancel_scrape, _auth_generation
+    set_auto_attendance_enabled(False)
     with _auth_lock:
         _cancel_scrape = True
         _cancel_event.set()
@@ -1187,21 +1189,15 @@ def cancel_moodle_scrape():
     _cancel_event.set()
     return jsonify({"success": True})
 
-@moodle_bp.route('/api/moodle/attendance/auto', methods=['POST'])
-@limiter.limit("30 per minute")
-def auto_mark_attendance():
-    """Автоотметка «Присутствовал» с началом пары.
+def run_auto_attendance_for_subject(subject):
+    """Выполняет попытку автоотметки «Присутствовал» по предмету.
 
-    Сканирует активности из кэша и отправляет ту же форму самоотметки,
-    что и студент в Moodle. Доступность кнопки и статусов определяет
-    сам Moodle — обходить его ограничения мы не пытаемся.
+    Возвращает (payload_dict, http_status). Используется и HTTP-ручкой,
+    и фоновым потоком, чтобы автоотметка работала при свёрнутом окне в трее.
     """
-    data = request.get_json(silent=True) or {}
-    if not isinstance(data, dict):
-        return jsonify({"error": "Некорректный запрос", "status": "bad_request"}), 400
     if not os.path.exists(COOKIES_FILE):
         if not _try_auto_relogin(_current_auth_gen()):
-            return jsonify({"error": "Нужно войти в Pro-режим", "status": "auth"}), 401
+            return {"error": "Нужно войти в Pro-режим", "status": "auth"}, 401
 
     my_auth_gen = _current_auth_gen()
     session = _get_session()
@@ -1215,16 +1211,16 @@ def auto_mark_attendance():
                 auth_state = _session_is_authenticated(session)
             if auth_state is False:
                 _clear_cookies_file(expected_gen=my_auth_gen)
-                return jsonify({"error": "Сессия Moodle истекла — войдите заново",
-                                "status": "auth"}), 401
+                return {"error": "Сессия Moodle истекла — войдите заново",
+                        "status": "auth"}, 401
         if auth_state is None:
-            return jsonify({"error": "Нет связи с Moodle", "status": "network"}), 503
+            return {"error": "Нет связи с Moodle", "status": "network"}, 503
 
         urls = []
         seen_urls = set()
-        subject_key = _normalize_key(data.get('subject'))
+        subject_key = _normalize_key(subject)
         if not subject_key:
-            return jsonify({"error": "Нужен предмет", "status": "bad_request"}), 400
+            return {"error": "Нужен предмет", "status": "bad_request"}, 400
         try:
             if os.path.exists(CACHE_FILE):
                 with open(CACHE_FILE, 'r', encoding='utf-8') as f:
@@ -1243,7 +1239,7 @@ def auto_mark_attendance():
             _log_error("attendance: failed to read cache", exc=e)
 
         if not urls:
-            return jsonify({"status": "no_attendance"})
+            return {"status": "no_attendance"}, 200
 
         # Отмечаем только курс, соответствующий текущему предмету.
         # Сканировать чужие курсы нельзя: у них может быть открыта
@@ -1254,7 +1250,7 @@ def auto_mark_attendance():
                 if _course_matches_subject(pair[1], subject_key)
             ]
             if not urls:
-                return jsonify({"status": "no_open"})
+                return {"status": "no_open"}, 200
 
         deadline = time.monotonic() + 20
         saw_unavailable = False
@@ -1268,10 +1264,10 @@ def auto_mark_attendance():
             status = result.get('status')
             if status == 'auth':
                 _clear_cookies_file(expected_gen=my_auth_gen)
-                return jsonify({"error": "Сессия Moodle истекла — войдите заново",
-                                "status": "auth"}), 401
+                return {"error": "Сессия Moodle истекла — войдите заново",
+                        "status": "auth"}, 401
             if status in ('marked', 'already'):
-                return jsonify({"status": status})
+                return {"status": status}, 200
             if status == 'outside_window':
                 # У одного предмета может быть несколько активностей
                 # посещаемости; проверяем следующую, а не сдаёмся сразу.
@@ -1280,10 +1276,380 @@ def auto_mark_attendance():
             if status in ('unavailable', 'no_session'):
                 saw_unavailable = True
         if saw_unavailable:
-            return jsonify({"status": "unavailable"})
-        return jsonify({"status": "no_open"})
+            return {"status": "unavailable"}, 200
+        return {"status": "no_open"}, 200
     finally:
         session.close()
+
+
+_auto_att_lock = threading.Lock()
+_auto_att_stop = threading.Event()
+_auto_att_thread = None
+_auto_att_state = {
+    "enabled": False,
+    "group": "",
+    "subgroup": "0",
+    "done_keys": set(),
+    "notified_keys": set(),
+    "unavailable_keys": set(),
+    "marked_log": [],
+    "attempts": {},
+    "last_event": None,
+    "next_check_at": "",
+    "next_pair_lesson": "",
+}
+_AUTO_ATT_INTERVAL_SEC = 20.0
+_AUTO_ATT_RETRY_SEC = 30.0
+_AUTO_ATT_MAX_SLEEP_SEC = 3600.0
+_AUTO_ATT_COOLDOWN_SEC = 30.0
+
+
+def _auto_att_state_file():
+    return os.path.join(DATA_DIR, "auto_attendance_state.json")
+
+
+def _load_auto_att_today_log(today_str):
+    path = _auto_att_state_file()
+    if not os.path.isfile(path):
+        return set(), []
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            raw = json.load(f)
+        if not isinstance(raw, dict) or raw.get("date") != today_str:
+            return set(), []
+        items = raw.get("marked") if isinstance(raw.get("marked"), list) else []
+        done = {str(x.get("key")) for x in items if isinstance(x, dict) and x.get("key")}
+        return done, [x for x in items if isinstance(x, dict)]
+    except Exception:
+        return set(), []
+
+
+def _save_auto_att_today_log(today_str, marked_log):
+    try:
+        _atomic_write_json(_auto_att_state_file(), {
+            "date": today_str,
+            "marked": marked_log[-50:],
+        })
+    except Exception:
+        pass
+
+
+def _find_current_pair_for_auto_attendance(items, today_str, now_minutes):
+    if not isinstance(items, list) or not today_str or now_minutes is None:
+        return None
+    for item in items:
+        if not isinstance(item, dict) or item.get("is_event") or item.get("date") != today_str:
+            continue
+        parts = re.split(r'\s*[-–—]\s*', str(item.get("time_range") or ''))
+        start = _parse_hhmm(parts[0]) if parts else None
+        if start is None:
+            continue
+        end = _parse_hhmm(parts[1]) if len(parts) > 1 else None
+        if start <= now_minutes <= start + 15 and (end is None or start < end):
+            return item
+    return None
+
+
+def _compute_next_auto_att_sleep(items, cur_now, done_keys, unavailable_keys):
+    """Вычисляет, сколько секунд спать до следующей пары/попытки отметки."""
+    today_str = cur_now.strftime("%Y-%m-%d")
+    now_minutes = cur_now.hour * 60 + cur_now.minute
+    now_sec = cur_now.hour * 3600 + cur_now.minute * 60 + cur_now.second
+
+    # 1) Проверяем, есть ли прямо сейчас активная пара, по которой ещё нужно отметиться.
+    cur_pair = _find_current_pair_for_auto_attendance(items, today_str, now_minutes)
+    if cur_pair:
+        lesson = str(cur_pair.get("lesson") or "").strip()
+        start_part = re.split(r'\s*[-–—]\s*', str(cur_pair.get("time_range") or ''))[0].strip()
+        cur_key = f"{cur_pair.get('date')}|{start_part}|{lesson}"
+        if cur_key not in done_keys and cur_key not in unavailable_keys:
+            return _AUTO_ATT_RETRY_SEC, f"{today_str} {start_part}", lesson
+
+    # 2) Иначе ищем ближайшую будущую пару (не отмеченную) и спим ровно до её начала.
+    nearest_dt = None
+    nearest_lesson = ""
+    for item in (items or []):
+        if not isinstance(item, dict) or item.get("is_event"):
+            continue
+        d_str = str(item.get("date") or "").strip()
+        if not re.match(r"^\d{4}-\d{2}-\d{2}$", d_str):
+            continue
+        parts = re.split(r'\s*[-–—]\s*', str(item.get("time_range") or ''))
+        start = _parse_hhmm(parts[0]) if parts else None
+        if start is None:
+            continue
+        lesson = str(item.get("lesson") or "").strip()
+        start_part = f"{start // 60:02d}:{start % 60:02d}"
+        key = f"{d_str}|{start_part}|{lesson}"
+        if key in done_keys or key in unavailable_keys:
+            continue
+        try:
+            cand_dt = datetime.strptime(f"{d_str} {start_part}", "%Y-%m-%d %H:%M")
+        except ValueError:
+            continue
+        if cand_dt <= cur_now:
+            continue
+        if nearest_dt is None or cand_dt < nearest_dt:
+            nearest_dt = cand_dt
+            nearest_lesson = lesson
+
+    if nearest_dt is not None:
+        delta = max(1.0, (nearest_dt - cur_now).total_seconds())
+        sleep_s = min(_AUTO_ATT_MAX_SLEEP_SEC, delta)
+        label = nearest_dt.strftime("%Y-%m-%d %H:%M")
+        return sleep_s, label, nearest_lesson
+
+    # Если будущих пар в кэше нет — спим до 1 часа (перепроверка обновлений расписания).
+    _ = now_sec
+    return _AUTO_ATT_MAX_SLEEP_SEC, "", ""
+
+
+def _default_auto_att_toast(title, body):
+    try:
+        from Prilozhtnie import notification_service
+        notification_service._show_windows_toast(title, body)
+    except Exception:
+        pass
+
+
+def _default_auto_att_schedule(group, subgroup):
+    from Prilozhtnie import notification_service
+    if not group:
+        ns = notification_service.read_settings()
+        group = ns.get("group") or ""
+        subgroup = ns.get("subgroup") or subgroup or "0"
+    if not group:
+        return []
+    return notification_service._default_schedule_loader(group, subgroup)
+
+
+def _auto_att_record_event(status, message, notifier=None):
+    ev = {"ts": time.time(), "status": status, "message": message}
+    with _auto_att_lock:
+        _auto_att_state["last_event"] = ev
+    if message:
+        fn = notifier if callable(notifier) else _default_auto_att_toast
+        try:
+            fn("Ежедневник СевГУ · Автопосещаемость", message)
+        except Exception:
+            pass
+
+
+def auto_attendance_tick(now=None, schedule_loader=None, marker=None, notifier=None):
+    """Одна проверка фоновой автоотметки. Возвращает статус или None."""
+    with _auto_att_lock:
+        if not _auto_att_state["enabled"]:
+            return None
+        group = _auto_att_state["group"]
+        subgroup = _auto_att_state["subgroup"]
+
+    loader = schedule_loader if callable(schedule_loader) else _default_auto_att_schedule
+    try:
+        items = loader(group, subgroup)
+    except Exception as e:
+        _log_error("attendance bg: schedule load failed", exc=e)
+        return None
+
+    cur_now = now or _now_moscow()
+    today_str = cur_now.strftime("%Y-%m-%d")
+    now_minutes = cur_now.hour * 60 + cur_now.minute
+
+    # Подгружаем учёт отметок за сегодня (если перезапускали приложение в тот же день)
+    if schedule_loader is None:
+        disk_done, disk_log = _load_auto_att_today_log(today_str)
+        if disk_done:
+            with _auto_att_lock:
+                _auto_att_state["done_keys"].update(disk_done)
+                if not _auto_att_state["marked_log"] and disk_log:
+                    _auto_att_state["marked_log"] = disk_log
+
+    pair = _find_current_pair_for_auto_attendance(items, today_str, now_minutes)
+    status = None
+    if pair:
+        lesson = str(pair.get("lesson") or "").strip()
+        start_part = re.split(r'\s*[-–—]\s*', str(pair.get("time_range") or ''))[0].strip()
+        key = f"{pair.get('date')}|{start_part}|{lesson}"
+        now_ts = time.time()
+
+        should_try = False
+        with _auto_att_lock:
+            if not _auto_att_state["enabled"]:
+                return None
+            if key not in _auto_att_state["done_keys"] and key not in _auto_att_state["unavailable_keys"]:
+                last_try = _auto_att_state["attempts"].get(key, 0.0)
+                if now_ts - last_try >= _AUTO_ATT_COOLDOWN_SEC:
+                    _auto_att_state["attempts"][key] = now_ts
+                    should_try = True
+
+        if should_try:
+            mark_fn = marker if callable(marker) else run_auto_attendance_for_subject
+            try:
+                payload, code = mark_fn(lesson)
+            except Exception as e:
+                _log_error("attendance bg: marker error", exc=e)
+                payload, code = {"status": "error"}, 500
+
+            status = (payload or {}).get("status") if isinstance(payload, dict) else ""
+            if status in ("marked", "already"):
+                entry = {
+                    "key": key,
+                    "lesson": lesson,
+                    "time": start_part,
+                    "status": status,
+                    "ts": time.time(),
+                }
+                with _auto_att_lock:
+                    _auto_att_state["done_keys"].add(key)
+                    if not any(x.get("key") == key for x in _auto_att_state["marked_log"]):
+                        _auto_att_state["marked_log"].append(entry)
+                    log_copy = list(_auto_att_state["marked_log"])
+                if schedule_loader is None:
+                    _save_auto_att_today_log(today_str, log_copy)
+                msg = (
+                    f"✅ Посещаемость проставлена: {lesson}"
+                    if status == "marked"
+                    else f"ℹ️ Посещаемость уже проставлена: {lesson}"
+                )
+                _auto_att_record_event(status, msg, notifier=notifier)
+            elif status == "auth" or code == 401:
+                with _auto_att_lock:
+                    _auto_att_state["enabled"] = False
+                    _auto_att_state["next_check_at"] = ""
+                    _auto_att_state["next_pair_lesson"] = ""
+                _auto_att_record_event("auth", "⚠️ Сессия Moodle истекла — войдите в Pro-режим заново", notifier=notifier)
+                return status
+            elif status == "unavailable":
+                should_notify = False
+                with _auto_att_lock:
+                    _auto_att_state["unavailable_keys"].add(key)
+                    if key not in _auto_att_state["notified_keys"]:
+                        _auto_att_state["notified_keys"].add(key)
+                        should_notify = True
+                if should_notify:
+                    _auto_att_record_event("unavailable", "ℹ️ «Присутствовал» уже недоступен — окно отметки закрыто", notifier=notifier)
+            elif status == "network" or code == 503:
+                should_notify = False
+                with _auto_att_lock:
+                    if key not in _auto_att_state["notified_keys"]:
+                        _auto_att_state["notified_keys"].add(key)
+                        should_notify = True
+                if should_notify:
+                    _auto_att_record_event("network", "⚠️ Нет связи с Moodle — автоотметка ждёт", notifier=notifier)
+
+    with _auto_att_lock:
+        done_copy = set(_auto_att_state["done_keys"])
+        unavail_copy = set(_auto_att_state["unavailable_keys"])
+    sleep_sec, next_label, next_lesson = _compute_next_auto_att_sleep(items, cur_now, done_copy, unavail_copy)
+    with _auto_att_lock:
+        _auto_att_state["next_check_at"] = next_label
+        _auto_att_state["next_pair_lesson"] = next_lesson
+        _auto_att_state["_next_sleep_sec"] = sleep_sec
+    return status
+
+
+def _auto_att_loop():
+    while not _auto_att_stop.is_set():
+        with _auto_att_lock:
+            active = _auto_att_state["enabled"]
+        if not active:
+            return
+        try:
+            auto_attendance_tick()
+        except Exception as e:
+            _log_error("attendance bg: tick failed", exc=e)
+        with _auto_att_lock:
+            if not _auto_att_state["enabled"]:
+                return
+            wait_sec = float(_auto_att_state.get("_next_sleep_sec") or _AUTO_ATT_INTERVAL_SEC)
+        wait_sec = max(5.0, min(_AUTO_ATT_MAX_SLEEP_SEC, wait_sec))
+        if _auto_att_stop.wait(wait_sec):
+            return
+
+
+def get_auto_attendance_state():
+    with _auto_att_lock:
+        return {
+            "ok": True,
+            "enabled": bool(_auto_att_state["enabled"]),
+            "group": _auto_att_state["group"],
+            "subgroup": _auto_att_state["subgroup"],
+            "done_count": len(_auto_att_state["done_keys"]),
+            "marked_today": list(_auto_att_state["marked_log"]),
+            "next_check_at": _auto_att_state.get("next_check_at") or "",
+            "next_pair_lesson": _auto_att_state.get("next_pair_lesson") or "",
+            "last_event": _auto_att_state["last_event"],
+        }
+
+
+def set_auto_attendance_enabled(enabled, group=None, subgroup=None, start_worker=True):
+    global _auto_att_thread
+    on = bool(enabled)
+    with _auto_att_lock:
+        _auto_att_state["enabled"] = on
+        if group is not None and str(group).strip():
+            _auto_att_state["group"] = str(group).strip()
+        if subgroup is not None and str(subgroup).strip() != "":
+            _auto_att_state["subgroup"] = str(subgroup).strip()
+        if on:
+            today_str = _now_moscow().strftime("%Y-%m-%d")
+            disk_done, disk_log = _load_auto_att_today_log(today_str)
+            _auto_att_state["done_keys"].clear()
+            _auto_att_state["done_keys"].update(disk_done)
+            _auto_att_state["marked_log"] = disk_log
+            _auto_att_state["notified_keys"].clear()
+            _auto_att_state["unavailable_keys"].clear()
+            _auto_att_state["attempts"].clear()
+            _auto_att_stop.clear()
+        else:
+            _auto_att_state["next_check_at"] = ""
+            _auto_att_state["next_pair_lesson"] = ""
+            _auto_att_stop.set()
+    if on and start_worker:
+        if _auto_att_thread is None or not _auto_att_thread.is_alive():
+            _auto_att_thread = threading.Thread(
+                target=_auto_att_loop, name="ezh-auto-attendance", daemon=True
+            )
+            _auto_att_thread.start()
+    return get_auto_attendance_state()
+
+
+def stop_auto_attendance_worker():
+    with _auto_att_lock:
+        _auto_att_state["enabled"] = False
+    _auto_att_stop.set()
+    t = _auto_att_thread
+    if t is not None and t.is_alive() and threading.current_thread() is not t:
+        t.join(timeout=1.5)
+
+
+@moodle_bp.route('/api/moodle/attendance/auto/config', methods=['GET', 'POST'])
+@limiter.limit("60 per minute")
+def auto_attendance_config():
+    if request.method == 'POST':
+        data = request.get_json(silent=True) or {}
+        if not isinstance(data, dict):
+            return jsonify({"error": "Некорректный запрос"}), 400
+        enabled = bool(data.get("enabled", False))
+        group = data.get("group")
+        subgroup = data.get("subgroup")
+        return jsonify(set_auto_attendance_enabled(enabled, group=group, subgroup=subgroup))
+    return jsonify(get_auto_attendance_state())
+
+
+@moodle_bp.route('/api/moodle/attendance/auto', methods=['POST'])
+@limiter.limit("30 per minute")
+def auto_mark_attendance():
+    """Автоотметка «Присутствовал» с началом пары.
+
+    Сканирует активности из кэша и отправляет ту же форму самоотметки,
+    что и студент в Moodle. Доступность кнопки и статусов определяет
+    сам Moodle — обходить его ограничения мы не пытаемся.
+    """
+    data = request.get_json(silent=True) or {}
+    if not isinstance(data, dict):
+        return jsonify({"error": "Некорректный запрос", "status": "bad_request"}), 400
+    payload, code = run_auto_attendance_for_subject(data.get('subject'))
+    return jsonify(payload), code
 
 @moodle_bp.route('/api/moodle/stats', methods=['GET'])
 def get_stats():
