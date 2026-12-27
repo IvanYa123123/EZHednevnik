@@ -489,28 +489,39 @@ function renderSyncFreshness() {
     const el = document.getElementById('syncFreshness');
     if (!el) return;
 
+    const bindRefreshClick = (titleText) => {
+        el.style.cursor = '';
+        el.title = '';
+        el.onclick = null;
+        const badge = el.querySelector('.sync-fresh');
+        if (!badge) return;
+        badge.style.cursor = 'pointer';
+        badge.title = titleText;
+        badge.onclick = (e) => {
+            if (e && e.stopPropagation) e.stopPropagation();
+            if (typeof manualRefresh === 'function') manualRefresh();
+        };
+    };
+
     const group    = (document.getElementById('groupSelect')?.value || '').trim();
     const subgroup = document.getElementById('subgroupSelect')?.value || '0';
     if (typeof isTeacherRole === 'function' && isTeacherRole()) {
-        el.innerHTML = '<span class="sync-fresh sync-fresh-ok" title="Обновить расписание преподавателя">🔄 расписание</span>';
-        el.style.cursor = 'pointer';
-        el.onclick = () => {
-            if (typeof manualRefresh === 'function') manualRefresh();
-        };
+        el.innerHTML = '<button type="button" class="sync-fresh sync-fresh-ok">🔄 расписание</button>';
+        bindRefreshClick('Обновить расписание преподавателя');
         return;
     }
-    if (!group) { el.textContent = ''; return; }
-
-    // Клик по «последнему обновлению» запускает синхронизацию расписания.
-    el.style.cursor = 'pointer';
-    el.title = 'Нажмите, чтобы синхронизировать расписание';
-    el.onclick = () => {
-        if (typeof manualRefresh === 'function') manualRefresh();
-    };
+    if (!group) {
+        el.style.cursor = '';
+        el.title = '';
+        el.onclick = null;
+        el.textContent = '';
+        return;
+    }
 
     const ts = (typeof getSyncTime === 'function') ? getSyncTime(group, subgroup) : null;
     if (!ts) {
-        el.innerHTML = `<span class="sync-fresh sync-fresh-cache" title="Расписание загружено из локального кэша">📦 из кэша</span>`;
+        el.innerHTML = '<button type="button" class="sync-fresh sync-fresh-cache">📦 из кэша</button>';
+        bindRefreshClick('Расписание загружено из локального кэша. Нажмите, чтобы синхронизировать');
         return;
     }
 
@@ -518,7 +529,10 @@ function renderSyncFreshness() {
     const isFresh = age < 6 * 60 * 60 * 1000;
     const cls = isFresh ? 'sync-fresh-ok' : 'sync-fresh-cache';
     const icon = isFresh ? '🔄' : '📦';
-    const hint = isFresh ? 'Синхронизировано недавно' : 'Давно не синхронизировано';
+    const hint = isFresh
+        ? 'Синхронизировано недавно. Нажмите, чтобы синхронизировать расписание'
+        : 'Давно не синхронизировано. Нажмите, чтобы синхронизировать расписание';
 
-    el.innerHTML = `<span class="sync-fresh ${cls}" title="${hint}">${icon} ${_formatAgo(ts)}</span>`;
+    el.innerHTML = `<button type="button" class="sync-fresh ${cls}">${icon} ${_formatAgo(ts)}</button>`;
+    bindRefreshClick(hint);
 }

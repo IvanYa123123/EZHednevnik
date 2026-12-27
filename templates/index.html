@@ -183,8 +183,8 @@
 
                 <button class="btn btn-outline-primary btn-sm fw-bold shadow-sm flex-shrink-0" onclick="goToToday()">Сегодня</button>
                 <div class="dropdown flex-shrink-0">
-                    <button class="btn btn-outline-primary btn-sm dropdown-toggle fw-bold shadow-sm" type="button" id="weekDropdownBtn" data-bs-toggle="dropdown" aria-expanded="false" style="min-width: 220px;">
-                        📅 Неделя
+                    <button class="btn btn-outline-primary btn-sm dropdown-toggle fw-bold shadow-sm week-dropdown-btn" type="button" id="weekDropdownBtn" data-bs-toggle="dropdown" aria-expanded="false">
+                        <span class="week-label-content">Неделя</span>
                     </button>
                     <ul class="dropdown-menu scrollable-weeks shadow-sm border" id="weekDropdownMenu" aria-labelledby="weekDropdownBtn"></ul>
                 </div>
@@ -202,7 +202,9 @@
                     <option value="2">2 подгруппа</option>
                 </select>
             </div>
-            <div class="col-6 text-end small sync-freshness" id="syncFreshness"></div>
+            <div class="col-6 text-end small sync-freshness-wrap">
+                <span class="sync-freshness" id="syncFreshness"></span>
+            </div>
         </div>
     </div>
 
@@ -317,16 +319,17 @@
                 <div class="widget-card" id="widgetMiniCalCard" data-draggable-widget>
                     <div class="widget-header">
                         <span class="widget-drag-handle" title="Перетащить">⋮⋮</span>
-                        <h6 class="widget-title">📅 <span id="miniCalendarTitle">—</span></h6>
+                        <h6 class="widget-title mini-cal-title-wrap">📅 <button type="button" id="miniCalendarTitle" class="mini-cal-title-btn" onclick="miniCalToday()" title="Вернуться к текущему дню">—</button></h6>
                         <div class="widget-header-actions">
-                            <button class="btn btn-sm btn-light py-0 px-2 fw-bold" onclick="miniCalPrevMonth()" title="Предыдущий месяц">‹</button>
-                            <button class="btn btn-sm btn-light py-0 px-2 fw-bold" onclick="miniCalToday()" title="К текущему месяцу">●</button>
-                            <button class="btn btn-sm btn-light py-0 px-2 fw-bold" onclick="miniCalNextMonth()" title="Следующий месяц">›</button>
                             <button class="widget-close-btn" onclick="hideWidget('widgetMiniCalCard', 'settingsToggleWidgetMiniCal')" title="Скрыть">✕</button>
                         </div>
                     </div>
                     <div class="mini-cal-body-row">
-                        <div id="miniCalendarBody" class="mini-calendar"></div>
+                        <div class="mini-cal-nav-wrap">
+                            <button type="button" class="mini-cal-side-arrow mini-cal-side-prev" onclick="miniCalPrevMonth()" title="Предыдущий месяц" aria-label="Предыдущий месяц"><svg width="12" height="42" viewBox="0 0 12 42" fill="none" aria-hidden="true"><path d="M9 2L3 21L9 40" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+                            <div id="miniCalendarBody" class="mini-calendar"></div>
+                            <button type="button" class="mini-cal-side-arrow mini-cal-side-next" onclick="miniCalNextMonth()" title="Следующий месяц" aria-label="Следующий месяц"><svg width="12" height="42" viewBox="0 0 12 42" fill="none" aria-hidden="true"><path d="M3 2L9 21L3 40" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+                        </div>
                         <div class="mini-cal-events" id="miniCalEvents"></div>
                     </div>
                 </div>

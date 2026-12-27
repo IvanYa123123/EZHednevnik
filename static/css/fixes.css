@@ -1101,9 +1101,105 @@ body.widget-dragging .mini-cal-events {
     align-items: flex-start;
 }
 
+.widget-card.is-horizontal .mini-cal-nav-wrap {
+    flex: 0 0 382px;
+    max-width: 382px;
+    width: auto;
+    margin: 0 0 0 -11px;
+}
+
 .widget-card.is-horizontal #miniCalendarBody {
-    flex: 0 0 340px;
-    max-width: 340px;
+    flex: 1 1 auto;
+    max-width: none;
+}
+
+.mini-cal-title-wrap {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    min-width: 0;
+}
+
+.mini-cal-title-btn {
+    background: none;
+    border: none;
+    padding: 2px 6px;
+    margin: -2px -4px;
+    border-radius: 6px;
+    font: inherit;
+    font-weight: inherit;
+    color: inherit;
+    cursor: pointer;
+    white-space: nowrap;
+    line-height: 1.2;
+    transition: background-color 0.16s ease, color 0.16s ease;
+}
+
+.mini-cal-title-btn:hover {
+    background: var(--accent-soft);
+    color: var(--accent);
+}
+
+.mini-cal-title-btn:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
+}
+
+.mini-cal-nav-wrap {
+    display: flex;
+    align-items: center;
+    gap: 0;
+    width: calc(100% + 22px);
+    margin: 0 -11px;
+    min-width: 0;
+}
+
+.mini-cal-nav-wrap .mini-calendar {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.mini-cal-side-arrow {
+    flex: 0 0 18px;
+    width: 18px;
+    min-height: 100px;
+    padding: 0;
+    border: none;
+    border-radius: 0;
+    background: transparent;
+    color: var(--text-secondary);
+    line-height: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    user-select: none;
+    opacity: 0.72;
+    transition: color 0.16s ease, opacity 0.16s ease, transform 0.15s ease;
+}
+
+.mini-cal-side-arrow svg {
+    display: block;
+    width: 12px;
+    height: 42px;
+    flex-shrink: 0;
+}
+
+.mini-cal-side-arrow:hover {
+    background: transparent;
+    color: var(--accent);
+    opacity: 1;
+    transform: scale(1.18);
+}
+
+.mini-cal-side-arrow:active {
+    transform: scale(0.95);
+}
+
+.mini-cal-side-arrow:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 0;
+    border-radius: 4px;
 }
 
 .widget-card.is-horizontal .mini-cal-events {
@@ -1943,12 +2039,54 @@ body.widget-dragging #teachersSection:not(.is-vertical) #teachersCalendarsContai
     display: inline-block;
 }
 
-/* Скрываем пустую строку синхронизации */
+/* Скрываем пустую строку синхронизации и сжимаем контейнер до размера самой кнопки */
+.sync-freshness-wrap {
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    margin-top: 3px !important;
+    min-height: 1em;
+}
 #syncFreshness:empty {
     display: none !important;
 }
 #syncFreshness {
-    min-height: 1.2em;
+    display: inline-flex;
+    width: fit-content;
+    padding-top: 0 !important;
+    margin-top: 0 !important;
+    min-height: 0;
+}
+#syncFreshness .sync-fresh {
+    border: none;
+    font-family: inherit;
+    line-height: 1.3;
+    cursor: pointer;
+    appearance: none;
+}
+#syncFreshness .sync-fresh:hover {
+    filter: brightness(0.96);
+}
+#syncFreshness .sync-fresh:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+}
+
+/* Фиксируем рамку кнопки недели — меняется только внутренний текст */
+.week-dropdown-btn {
+    min-width: 204px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.35em;
+    white-space: nowrap;
+}
+.week-label-content {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.32em;
+    will-change: opacity, transform;
 }
 
 /* --- ОДИНАКОВЫЕ КВАДРАТИКИ ДЛЯ КНОПКИ И ПОИСКА --- */
@@ -2048,14 +2186,10 @@ body.widget-dragging #teachersSection:not(.is-vertical) #teachersCalendarsContai
     .header-search-wrap .header-search-icon { left: 12px; transform: translate(0, -50%); }
     .header-search-wrap input { opacity: 1; }
 }
-/* Уменьшаем отступ до индикатора синхронизации ровно в 2 раза */
+/* Отступы синхронизации заданы выше в .sync-freshness-wrap */
 .sync-freshness {
     padding-top: 0 !important;
-    margin-top: 3px !important; /* Вместо 6px сверху и 6px снизу */
-}
-
-#syncFreshness {
-    min-height: 1em;
+    margin-top: 0 !important;
 }
 /* === ЦЕНТРИРОВАНИЕ СТАТУС-СТРОКИ ПО ВЕРТИКАЛИ === */
 @media (min-width: 768px) {

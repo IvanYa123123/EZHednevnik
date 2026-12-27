@@ -78,16 +78,23 @@ function _renderWeekLabel() {
         mainText = `${dBtn.toLocaleDateString('ru-RU', {day:'numeric', month:'short'})} - ${endDBtn.toLocaleDateString('ru-RU', {day:'numeric', month:'short'})}`;
     }
 
-    const newHtml = `📅 ${mainText} <span class="week-badge ${parity.cls}" title="${parity.title}">${parity.label}</span>`;
+    const newHtml = `${mainText} <span class="week-badge ${parity.cls}" title="${parity.title}">${parity.label}</span>`;
+
+    let inner = btn.querySelector('.week-label-content');
+    if (!inner) {
+        btn.innerHTML = '<span class="week-label-content"></span>';
+        inner = btn.querySelector('.week-label-content');
+    }
 
     if (btn._lastLabelHtml === newHtml) return;
     btn._lastLabelHtml = newHtml;
 
-    // Снимаем класс, форсируем reflow, ставим HTML, вешаем класс заново.
+    // Анимируем только внутренний текст — рамка и стрелка кнопки остаются на месте.
     btn.classList.remove('week-label-swap');
-    void btn.offsetWidth;
-    btn.innerHTML = newHtml;
-    btn.classList.add('week-label-swap');
+    inner.classList.remove('week-label-swap');
+    void inner.offsetWidth;
+    inner.innerHTML = newHtml;
+    inner.classList.add('week-label-swap');
 }
 
 function startWeekLabelRotation() {
@@ -128,7 +135,7 @@ function updateWeekDropdown() {
             let endD = new Date(d);
             endD.setDate(endD.getDate() + 6);
             let label = `${d.toLocaleDateString('ru-RU', {day:'numeric', month:'short'})} - ${endD.toLocaleDateString('ru-RU', {day:'numeric', month:'short'})}`;
-            if (i === 0) label = `🏠 Текущая: ${label}`;
+            if (i === 0) label = `Текущая: ${label}`;
 
             const parity = _weekParityLabel(d);
 

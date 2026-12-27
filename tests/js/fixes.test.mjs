@@ -3140,3 +3140,122 @@ test('moodle materials modal renders all checkboxes checked by default and toggl
     assert.equal(countEl.textContent, 'Выбрано: 0 из 2');
     assert.equal(dlBtn.disabled, true);
 });
+
+test('sync badge hit area, static week button frame, no house emoji, and side mini-calendar arrows', () => {
+    const html = fs.readFileSync(path.join(ROOT, 'templates', 'index.html'), 'utf8');
+    const css = fs.readFileSync(path.join(ROOT, 'static', 'css', 'fixes.css'), 'utf8');
+
+    // 1. syncFreshness wrapped inside right-aligned flex container, not full col-6
+    assert.ok(html.includes('sync-freshness-wrap'));
+    assert.ok(!html.includes('class="col-6 text-end small sync-freshness" id="syncFreshness"'));
+    assert.ok(css.includes('.sync-freshness-wrap'));
+    assert.ok(css.includes('width: fit-content'));
+
+    // 2. weekDropdownBtn wraps inner label span without calendar emoji
+    assert.ok(html.includes('class="week-label-content"'));
+    assert.ok(!html.includes('📅 Неделя'));
+    assert.ok(css.includes('.week-dropdown-btn'));
+    assert.ok(css.includes('border: none;') && css.includes('background: transparent;'));
+    assert.ok(css.includes('margin: 0 -11px;'));
+
+    // 4. mini-calendar title button resets to today, prev/next arrows flank #miniCalendarBody
+    assert.ok(html.includes('id="miniCalendarTitle" class="mini-cal-title-btn" onclick="miniCalToday()"'));
+    assert.ok(html.includes('class="mini-cal-nav-wrap"'));
+    const navStart = html.indexOf('<div class="mini-cal-nav-wrap">');
+    const eventsStart = html.indexOf('id="miniCalEvents"');
+    assert.ok(navStart >= 0 && eventsStart > navStart);
+    const navHtml = html.slice(navStart, eventsStart);
+    assert.ok(navHtml.indexOf('miniCalPrevMonth()') < navHtml.indexOf('id="miniCalendarBody"'));
+    assert.ok(navHtml.indexOf('id="miniCalendarBody"') < navHtml.indexOf('miniCalNextMonth()'));
+    assert.ok(!html.includes('title="К текущему месяцу"'));
+
+    // Runtime check for renderSyncFreshness: outer #syncFreshness is NOT clickable
+    const badgeEl = { style: {}, title: '', onclick: null };
+    const syncEl = {
+        style: { cursor: 'pointer' },
+        title: 'old',
+        onclick: () => {},
+        innerHTML: '',
+        textContent: '',
+        querySelector: (sel) => (sel === '.sync-fresh' ? badgeEl : null),
+    };
+    let refreshed = 0;
+    const calCtx = load('calendar.js', {
+        document: {
+            getElementById: (id) => {
+                if (id === 'syncFreshness') return syncEl;
+                if (id === 'groupSelect') return { value: 'ИС-21' };
+                if (id === 'subgroupSelect') return { value: '0' };
+                return null;
+            },
+        },
+        isTeacherRole: () => false,
+        getSyncTime: () => Date.now(),
+        manualRefresh: () => { refreshed += 1; },
+        Date,
+    });
+    calCtx.renderSyncFreshness();
+    assert.equal(syncEl.onclick, null);
+    assert.equal(syncEl.title, '');
+    assert.equal(syncEl.style.cursor, '');
+    assert.ok(syncEl.innerHTML.includes('<button type="button" class="sync-fresh'));
+    assert.equal(badgeEl.style.cursor, 'pointer');
+    assert.equal(typeof badgeEl.onclick, 'function');
+    badgeEl.onclick({ stopPropagation() {} });
+    assert.equal(refreshed, 1);
+
+    // Runtime check for weeks.js: animate .week-label-content, not #weekDropdownBtn; no 🏠 emoji
+    const makeClassList = () => {
+        const s = new Set();
+        return {
+            add: (c) => s.add(c),
+            remove: (c) => s.delete(c),
+            contains: (c) => s.has(c),
+        };
+    };
+    const innerSpan = { classList: makeClassList(), innerHTML: '', offsetWidth: 0 };
+    const weekBtn = {
+        classList: makeClassList(),
+        innerHTML: '',
+        _lastLabelHtml: '',
+        querySelector: (sel) => (sel === '.week-label-content' ? innerSpan : null),
+        addEventListener() {},
+    };
+    const items = [];
+    const makeNode = (tag) => ({
+        tag,
+        className: '',
+        dataset: {},
+        href: '',
+        title: '',
+        innerHTML: '',
+        children: [],
+        onclick: null,
+        classList: makeClassList(),
+        appendChild(c) { this.children.push(c); return c; },
+        querySelector() { return null; },
+    });
+    const weekMenu = {
+        children: items,
+        innerHTML: '',
+        appendChild(frag) { items.push(...frag.children); },
+        querySelector() { return null; },
+    };
+    const weeksCtx = load('weeks.js', {
+        currentBaseDate: new Date(2026, 11, 21),
+        Date,
+        document: {
+            getElementById: (id) => (id === 'weekDropdownBtn' ? weekBtn : (id === 'weekDropdownMenu' ? weekMenu : null)),
+            createDocumentFragment: () => ({ children: [], appendChild(c) { this.children.push(c); } }),
+            createElement: makeNode,
+        },
+    });
+    weeksCtx.updateWeekDropdown();
+    assert.equal(weekBtn.classList.contains('week-label-swap'), false);
+    assert.equal(innerSpan.classList.contains('week-label-swap'), true);
+    assert.ok(!innerSpan.innerHTML.includes('📅'));
+    const currentItem = items.find((li) => li.children[0].dataset.weekOffset === '0');
+    assert.ok(currentItem);
+    assert.ok(currentItem.children[0].innerHTML.includes('Текущая:'));
+    assert.ok(!currentItem.children[0].innerHTML.includes('🏠'));
+});
